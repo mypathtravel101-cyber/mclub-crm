@@ -18,10 +18,36 @@ import { ProductDetailPage } from '@/components/crm/ProductDetailPage';
 import { SubProductsPage } from '@/components/crm/SubProductsPage';
 import { UsersPage } from '@/components/crm/UsersPage';
 import { Button } from '@/components/ui/button';
-import { Menu } from 'lucide-react';
+import { Menu, RefreshCw } from 'lucide-react';
+import { fetchWithAuth } from '@/lib/api-helpers';
 
 function Header() {
   const { user, currentPage, setSidebarOpen, unreadNoticeCount, setCurrentPage } = useAppStore();
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<string | null>(null);
+
+  const handleSync = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    setSyncResult(null);
+    try {
+      const res = await fetchWithAuth('/api/sync', { method: 'POST' });
+      const data = await res.json();
+      if (res.ok) {
+        const s = data.synced;
+        setSyncResult(`✅ 已同步 ${s.users} 用戶、${s.customers} 客戶、${s.orders} 訂單`);
+        setTimeout(() => setSyncResult(null), 4000);
+      } else {
+        setSyncResult('❌ 同步失敗：' + (data.error || '未知錯誤'));
+        setTimeout(() => setSyncResult(null), 4000);
+      }
+    } catch {
+      setSyncResult('❌ 網絡錯誤');
+      setTimeout(() => setSyncResult(null), 4000);
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const PAGE_TITLES: Record<string, string> = {
     dashboard: '儀表板',
@@ -63,6 +89,25 @@ function Header() {
         )}
       </div>
       <div className="flex items-center gap-2">
+        {user?.role === 'admin' && (
+          <div className="relative flex items-center">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 text-xs"
+              onClick={handleSync}
+              disabled={syncing}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              {syncing ? '同步中...' : 'Sync Data'}
+            </Button>
+            {syncResult && (
+              <div className="absolute right-0 top-full mt-2 w-72 rounded-lg border bg-popover p-3 text-xs shadow-lg z-50">
+                {syncResult}
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-amber-700 font-bold text-sm">
           {user?.name.charAt(0)}
         </div>
