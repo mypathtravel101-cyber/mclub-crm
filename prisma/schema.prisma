@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      String   @default("director")
+  phone     String?
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders        Order[]
+  commissions   Commission[]
+  events        EventParticipant[]
+  notifications Notification[]
+  notices       Notice[]
+  referrals     Customer[]         @relation("Referrals")
+}
+
+model Product {
+  id                   String   @id @default(cuid())
+  name                 String
+  nameEn               String
+  emoji                String
+  description          String
+  descriptionEn        String
+  category             String
+  priceMin             Float
+  priceMax             Float
+  currency             String   @default("HKD")
+  commissionRate       Float    @default(0)
+  commissionFixed      Float    @default(0)
+  commissionNegotiable Boolean  @default(false)
+  parentId             String?
+  attachmentUrl        String?
+  status               String   @default("active")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  orders   Order[]
+  parent   Product?  @relation("ProductChildren", fields: [parentId], references: [id])
+  children Product[] @relation("ProductChildren")
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  name        String
+  email       String?  @unique
+  phone       String?
+  company     String?
+  nationality String?
+  referrerId  String?
+  notes       String?
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  referrer            User?                @relation("Referrals", fields: [referrerId], references: [id])
+  orders              Order[]
+  eventRegistrations  EventRegistration[]  @relation("CustomerEventRegistrations")
+}
+
+model Order {
+  id         String   @id @default(cuid())
+  customerId String
+  productId  String
+  agentId    String
+  status     String   @default("pending")
+  amount     Float
+  currency   String   @default("HKD")
+  commission Float    @default(0)
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  customer    Customer     @relation(fields: [customerId], references: [id])
+  product     Product      @relation(fields: [productId], references: [id])
+  agent       User         @relation(fields: [agentId], references: [id])
+  commissions Commission[]
+}
+
+model Commission {
+  id        String    @id @default(cuid())
+  agentId   String
+  orderId   String?
+  amount    Float
+  currency  String    @default("HKD")
+  status    String    @default("pending")
+  paidAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  agent User   @relation(fields: [agentId], references: [id])
+  order Order? @relation(fields: [orderId], references: [id])
+}
+
+model Event {
+  id           String   @id @default(cuid())
+  title        String
+  description  String?
+  type         String   @default("seminar")
+  date         DateTime
+  location     String?
+  maxAttendees Int      @default(50)
+  imageUrl     String?
+  status       String   @default("upcoming")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  participants  EventParticipant[]
+  registrations EventRegistration[]
+}
+
+model EventParticipant {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String
+  status    String   @default("registered")
+  createdAt DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@unique([eventId, userId])
+}
+
+model EventRegistration {
+  id        String   @id @default(cuid())
+  eventId   String
+  name      String
+  email     String
+  phone     String?
+  guests    Int      @default(0)
+  notes     String?
+  status    String   @default("registered")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  event    Event               @relation(fields: [eventId], references: [id])
+  customer Customer?           @relation("CustomerEventRegistrations", fields: [customerId], references: [id])
+  customerId String?
+
+  @@unique([eventId, email])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("info")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Notice {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  category    String   @default("announcement")
+  targetRoles String   @default("admin,director")
+  authorId    String
+  isPinned    Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  author User @relation(fields: [authorId], references: [id])
+}
