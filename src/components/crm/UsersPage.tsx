@@ -36,6 +36,7 @@ import {
   Eye,
   Pencil,
   UserPlus,
+  Users,
 } from 'lucide-react';
 
 const ROLE_LABELS: Record<string, string> = {
