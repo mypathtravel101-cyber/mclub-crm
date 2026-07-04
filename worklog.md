@@ -1,42 +1,22 @@
 ---
 Task ID: 1
 Agent: Main Agent
-Task: Deploy MCLUB CRM from GitHub (https://github.com/mypathtravel101-cyber/mclub)
+Task: Fix missing products on 產品管理 page
 
 Work Log:
-- Cloned the GitHub repository to /home/z/my-project/mclub-repo
-- Analyzed project structure: Next.js 16 CRM with PostgreSQL, JWT auth, shadcn/ui
-- Initialized fullstack development environment
-- Copied all source files (src/, prisma/, public/) and config files to working directory
-- Converted Prisma schema from PostgreSQL to SQLite (changed provider, removed binaryTargets, removed @@index directives incompatible with SQLite)
-- Simplified db.ts to use SQLite directly
-- Updated next.config.ts (removed path import for outputFileTracingRoot)
-- Installed all 116+ dependencies including @dnd-kit, @mdxeditor/editor, recharts, sharp, etc.
-- Generated Prisma client and pushed SQLite schema
-- Seeded database via /api/seed endpoint (7 users, 8 products, 5 customers, 7 orders, 5 commissions, 3 events, 7 notifications, 3 notices)
-- Verified deployment with agent-browser: login page, dashboard with charts, products page, customers page all working correctly
+- Analyzed uploaded image showing 11 expected products on 產品管理 page
+- Discovered database only had 8 old products (VFK健康產品, 英國教育諮詢 were wrong; 香港證監會牌照服務 and 外匯風險建模服務 were missing)
+- Found database had 32,383 duplicate products from multiple seed runs
+- Added 2 missing products (香港證監會牌照服務, 外匯風險建模服務) to seed.ts and run-seed.js
+- Updated MyPath AI status to 'coming_soon' to match reference image
+- Reset database and ran clean seed with all 11 parent products
+- Fixed dev.sh to be more robust (timeout on db:push, exec for persistence)
+- Built Next.js production standalone server for stability
+- Verified all 11 products display correctly via API
 
 Stage Summary:
-- MCLUB CRM successfully deployed and running on port 3000
-- Login credentials: admin@mclub.com / demo123
-- All major CRM features verified: Dashboard, Products, Customers, Orders, Commissions, Events, Notices, Settings, Users
-- Database migrated from PostgreSQL to SQLite for the sandbox environment---
-Task ID: 1
-Agent: main
-Task: Fix MCLUB CRM deployment - empty pages on Dashboard, Products, Events
-
-Work Log:
-- Diagnosed server instability: Next.js dev/prod server OOMs in memory-constrained cgroup (4GB limit)
-- Found DATABASE_URL pointing to wrong database (db/custom.db instead of prisma/dev.db with seed data)
-- Built Next.js standalone production build
-- Created lightweight Node.js API server (min-api-server.cjs) using better-sqlite3 instead of Prisma
-- Server handles: auth (login/auto-token/me), dashboard, products, events, customers, orders, commissions, users, notifications, notices
-- Serves prerendered SPA HTML and static assets (JS/CSS/fonts) directly
-- Uses setsid + while loop for auto-restart on OOM
-- All 12 endpoint tests pass (HTML, static assets, API with auth)
-
-Stage Summary:
-- Root causes found: (1) Wrong DATABASE_URL, (2) Next.js too memory-heavy for cgroup
-- Solution: Custom lightweight server + prerendered HTML + keepalive wrapper
-- Server running on port 3000 with all APIs functional
-- Data confirmed: 7 orders, 5 customers, 8 products, 3 events, 6 users, 5 commissions, 3 notices, 7 notifications
+- Database now has 11 parent products matching the reference image
+- Products: 日本物業投資, 聖多美公民計劃/日本高度人才套裝, NPC基金, 家族信託, 公司秘書服務, 香港證監會牌照服務, 外匯風險建模服務, MyPath AI (即將推出), 香港法律服務, 家族辦公室專業認可證書課程, 樂天證券黃金CFD交易服務
+- Seed file updated at /home/z/my-project/src/lib/seed.ts and /home/z/my-project/scripts/run-seed.js
+- Dev script improved at /home/z/my-project/.zscripts/dev.sh
+- Production build available at /home/z/my-project/.next/standalone/server.js

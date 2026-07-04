@@ -1,0 +1,131 @@
+const { PrismaClient } = require('@prisma/client');
+const bcrypt = require('bcryptjs');
+
+const db = new PrismaClient();
+
+const PARENT_PRODUCTS = [
+  { name: '日本物業投資', nameEn: 'Japan Property Investment', emoji: '🏘️', description: '為客戶提供日本優質物業投資機會，涵蓋東京、大阪等主要城市住宅及商業物業。專業團隊提供選址分析、貸款安排、物業管理一站式服務。', descriptionEn: 'Premium Japanese property investment opportunities in Tokyo, Osaka and major cities.', category: 'investment', priceMin: 3245000, priceMax: 3520000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, status: 'active' },
+  { name: '聖多美公民計劃/日本高度人才套裝', nameEn: 'STP Citizenship Program / Japan HSP Package', emoji: '🇸🇹', description: '聖多美及普林西比投資入籍計劃，快速審批、免簽多國。非CRS管轄區，4代覆蓋。', descriptionEn: 'Sao Tome and Principe investment citizenship program.', category: 'immigration', priceMin: 330000, priceMax: 1000000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, status: 'active' },
+  { name: 'NPC基金', nameEn: 'NPC Fund', emoji: '📈', description: 'NPC基金專注於新興市場及另類投資，為投資者提供多元化資產配置方案。', descriptionEn: 'NPC Fund focuses on emerging markets and alternative investments.', category: 'fund', priceMin: 100000, priceMax: 1560000, currency: 'HKD', commissionRate: 8, status: 'active' },
+  { name: '家族信託', nameEn: 'Family Trust', emoji: '🏦', description: '為高淨值家族設立信託架構，實現資產保護、財富傳承及稅務優化。', descriptionEn: 'Establish trust structures for high-net-worth families.', category: 'trust', priceMin: 4500000, priceMax: 4500000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+  { name: '公司秘書服務', nameEn: 'Company Secretary Service', emoji: '📋', description: '提供專業公司秘書及合規服務，包括公司註冊、年審、會計記帳、稅務申報等。', descriptionEn: 'Professional company secretary and compliance services.', category: 'corporate', priceMin: 6000, priceMax: 45000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+  { name: '香港證監會牌照服務', nameEn: 'Hong Kong SFC License Services', emoji: '🏛️', description: '提供香港證監會（SFC）牌照申請及顧問服務，涵蓋1號、4號、6號、9號牌照類型。', descriptionEn: 'Hong Kong SFC license application and advisory services.', category: 'corporate', priceMin: 350000, priceMax: 400000, currency: 'HKD', commissionRate: 10, commissionFixed: 0, status: 'active' },
+  { name: '外匯風險建模服務', nameEn: 'Forex Risk Modeling Service', emoji: '📊', description: '專業外匯風險評估及建模服務，利用量化模型分析匯率風險敞口。', descriptionEn: 'Professional forex risk assessment and modeling service.', category: 'technology', priceMin: 10000, priceMax: 600000, currency: 'HKD', commissionRate: 8, commissionFixed: 0, status: 'active' },
+  { name: 'MyPath AI', nameEn: 'MyPath AI', emoji: '📱', description: 'AI驅動的智能財富管理平台，為客戶提供個性化投資建議、風險評估及資產追蹤。', descriptionEn: 'AI-powered wealth management platform.', category: 'technology', priceMin: 0, priceMax: 0, currency: 'HKD', commissionRate: 20, status: 'coming_soon' },
+  { name: '香港法律服務', nameEn: 'Hong Kong Legal Services', emoji: '⚖️', description: '提供全方位香港法律服務，包括商業訴訟、企業併購法律顧問、合約起草及審閱、知識產權保護、移民法律支援等。', descriptionEn: 'Comprehensive Hong Kong legal services.', category: 'legal', priceMin: 10000, priceMax: 500000, currency: 'HKD', commissionRate: 12, status: 'active' },
+  { name: '家族辦公室專業認可證書課程', nameEn: 'Family Office Professional Certification', emoji: '🎓', description: '專為家族辦公室從業人員設計的專業認可課程。', descriptionEn: 'Professional certification course for family office practitioners.', category: 'education', priceMin: 1980, priceMax: 1980, currency: 'HKD', commissionRate: 0, commissionFixed: 0, status: 'active' },
+  { name: '樂天證券黃金CFD交易服務', nameEn: 'Rakuten Securities Gold CFD Trading Service', emoji: '🥇', description: '與樂天證券黃金合作提供的黃金差價合約（CFD）交易服務。', descriptionEn: 'Gold CFD trading service in partnership with Rakuten Securities Bullion.', category: 'investment', priceMin: 2000, priceMax: 100000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+];
+
+const SAMPLE_USERS = [
+  { email: 'admin@mclub.com', name: 'Admin', role: 'admin', password: 'demo123' },
+  { email: 'chan@mclub.com', name: '陳志明', role: 'director', password: 'demo123' },
+  { email: 'lee@mclub.com', name: '李美琪', role: 'director', password: 'demo123' },
+  { email: 'wang@mclub.com', name: '王大偉', role: 'director', password: 'demo123' },
+  { email: 'staff@mclub.com', name: '張小華', role: 'staff', password: 'demo123' },
+  { email: 'lau@mclub.com', name: '劉德華', role: 'director', password: 'demo123' },
+  { email: 'wong@mclub.com', name: '黃曉明', role: 'staff', password: 'demo123' },
+];
+
+const SAMPLE_CUSTOMERS = [
+  { name: '張偉豪', email: 'waiho@example.com', phone: '+852 9123 4567', company: '豐盛投資有限公司', nationality: 'HK', status: 'active' },
+  { name: '林美玲', email: 'meiling@example.com', phone: '+852 9234 5678', company: 'Atlantic Group', nationality: 'US', status: 'active' },
+  { name: '吳建國', email: 'jianguo@example.com', phone: '+86 138 0000 1111', company: '上海恆通集團', nationality: 'CN', status: 'active' },
+  { name: '陳雅婷', email: 'yating@example.com', phone: '+886 912 345 678', company: 'Taiwan Fintech Co.', nationality: 'TW', status: 'prospect' },
+  { name: 'David Lin', email: 'david@example.com', phone: '+1 415 555 0123', company: 'Silicon Valley Capital', nationality: 'US', status: 'active' },
+];
+
+async function seed() {
+  console.log('Seeding database...');
+
+  const users = [];
+  for (const u of SAMPLE_USERS) {
+    const hashedPassword = await bcrypt.hash(u.password, 10);
+    const user = await db.user.create({ data: { email: u.email, name: u.name, role: u.role, password: hashedPassword } });
+    users.push(user);
+  }
+  console.log('Created ' + users.length + ' users');
+
+  const products = [];
+  for (const p of PARENT_PRODUCTS) {
+    const product = await db.product.create({ data: p });
+    products.push(product);
+  }
+  console.log('Created ' + products.length + ' products');
+
+  const customers = [];
+  for (const c of SAMPLE_CUSTOMERS) {
+    const customer = await db.customer.create({ data: { ...c, referrerId: users[1].id } });
+    customers.push(customer);
+  }
+  console.log('Created ' + customers.length + ' customers');
+
+  const orderData = [
+    { customerIdx: 0, productIdx: 0, directorIdx: 1, status: 'completed', amount: 3355000, currency: 'HKD', notes: '栖云8区画 C1' },
+    { customerIdx: 1, productIdx: 2, directorIdx: 1, status: 'completed', amount: 5000000, currency: 'HKD', notes: 'NPC基金投資' },
+    { customerIdx: 2, productIdx: 1, directorIdx: 2, status: 'processing', amount: 200000, currency: 'USD', notes: '聖多美投資入籍申請' },
+    { customerIdx: 3, productIdx: 3, directorIdx: 1, status: 'processing', amount: 4500000, currency: 'HKD', notes: '離岸信託設立' },
+    { customerIdx: 4, productIdx: 5, directorIdx: 2, status: 'pending', amount: 380000, currency: 'HKD', notes: 'SFC 9號牌照申請' },
+    { customerIdx: 0, productIdx: 7, directorIdx: 1, status: 'completed', amount: 12000, currency: 'HKD', notes: 'MyPath AI 年度訂閱' },
+    { customerIdx: 1, productIdx: 9, directorIdx: 1, status: 'processing', amount: 1980, currency: 'HKD', notes: '家族辦公室認可證書課程' },
+  ];
+
+  for (const o of orderData) {
+    const product = products[o.productIdx];
+    const commissionAmount = o.amount * (product.commissionRate / 100);
+    const order = await db.order.create({
+      data: {
+        customerId: customers[o.customerIdx].id,
+        productId: product.id,
+        agentId: users[o.directorIdx].id,
+        status: o.status,
+        amount: o.amount,
+        currency: o.currency,
+        commission: commissionAmount,
+        notes: o.notes,
+      },
+    });
+    if (o.status === 'completed') {
+      await db.commission.create({
+        data: { agentId: users[o.directorIdx].id, orderId: order.id, amount: commissionAmount, currency: o.currency, status: 'paid', paidAt: new Date() },
+      });
+    } else if (o.status === 'processing') {
+      await db.commission.create({
+        data: { agentId: users[o.directorIdx].id, orderId: order.id, amount: commissionAmount, currency: o.currency, status: 'pending' },
+      });
+    }
+  }
+  console.log('Created orders and commissions');
+
+  const eventData = [
+    { title: '日本物業投資講座 2026', description: '深入探討日本大阪物業投資機會，6%租金保證回報分析', type: 'seminar', date: '2026-07-15T14:00:00Z', location: '香港中環金融中心8樓', maxAttendees: 50, status: 'upcoming' },
+    { title: 'NPC基金季度報告會', description: '第二季度基金表現回顧及下季度投資策略展望', type: 'meeting', date: '2026-07-20T10:00:00Z', location: '線上會議 (Zoom)', maxAttendees: 100, status: 'upcoming' },
+    { title: '家族信託入門工作坊', description: '為高淨值客戶介紹信託架構設立流程及稅務優化策略', type: 'workshop', date: '2026-06-28T09:00:00Z', location: '香港金鐘道88號', maxAttendees: 30, status: 'completed' },
+  ];
+  for (const e of eventData) {
+    const event = await db.event.create({ data: e });
+    await db.eventParticipant.create({ data: { eventId: event.id, userId: users[1].id, status: 'registered' } });
+    await db.eventParticipant.create({ data: { eventId: event.id, userId: users[2].id, status: 'registered' } });
+  }
+  console.log('Created events');
+
+  await db.notice.createMany({ data: [
+    { title: '系統升級通知', content: 'MCLUB CRM已升級至v3.0版本，新增JWT認證、分頁功能及客戶詳情頁面。', category: 'announcement', targetRoles: 'admin,director', authorId: users[0].id, isPinned: true, isActive: true },
+    { title: '夏季投資論壇報名開放', content: 'MCLUB 2026夏季投資論壇現已接受報名，名額有限，先到先得。', category: 'announcement', targetRoles: 'admin,director', authorId: users[0].id, isPinned: false, isActive: true },
+    { title: '合規政策更新', content: '請所有總監務必閱讀最新的KYC/AML合規政策，於2026年7月1日前完成培訓。', category: 'policy', targetRoles: 'director', authorId: users[0].id, isPinned: true, isActive: true },
+  ]});
+  console.log('Created notices');
+
+  await db.notification.createMany({ data: [
+    { userId: users[1].id, title: '新訂單通知', message: '張偉豪的日本物業訂單已完成處理', type: 'success' },
+    { userId: users[2].id, title: '活動提醒', message: '日本物業投資講座將於7月15日舉行', type: 'info' },
+    { userId: users[1].id, title: '佣金已到帳', message: 'NPC基金訂單佣金 HK$400,000 已入帳', type: 'success' },
+    { userId: users[3].id, title: '新客戶推薦', message: 'David Lin已被添加為潛在客戶', type: 'info' },
+  ]});
+  console.log('Created notifications');
+
+  console.log('Seed completed!');
+  await db.$disconnect();
+}
+
+seed().catch(e => { console.error('Seed failed:', e.message); process.exit(1); });

@@ -1,0 +1,739 @@
+     1→     1→import { db } from './db';
+     2→     2→import { hash } from 'bcryptjs';
+     3→     3→
+     4→     4→// Parent products (shown on main ProductsPage grid)
+     5→     5→const PARENT_PRODUCTS = [
+     6→     6→  {
+     7→     7→    name: '日本物業投資',
+     8→     8→    nameEn: 'Japan Property Investment',
+     9→     9→    emoji: '🏘️',
+    10→    10→    description: '為客戶提供日本優質物業投資機會，涵蓋東京、大阪等主要城市住宅及商業物業。專業團隊提供選址分析、貸款安排、物業管理一站式服務。',
+    11→    11→    descriptionEn: 'Premium Japanese property investment opportunities in Tokyo, Osaka and major cities. Professional team provides location analysis, financing, and property management.',
+    12→    12→    category: 'investment',
+    13→    13→    priceMin: 3245000,
+    14→    14→    priceMax: 3520000,
+    15→    15→    currency: 'HKD',
+    16→    16→    commissionRate: 0,
+    17→    17→    commissionFixed: 0,
+    18→    18→    status: 'active',
+    19→    19→  },
+    20→    20→  {
+    21→    21→    name: '聖多美公民計劃/日本高度人才套裝',
+    22→    22→    nameEn: 'STP Citizenship Program / Japan HSP Package',
+    23→    23→    emoji: '🇸🇹',
+    24→    24→    description: '聖多美及普林西比投資入籍計劃，快速審批、免簽多國，助力全球資產配置及出行便利。非CRS管轄區，4代覆蓋，完整公民身份。含公民身份、經營管理者簽證及高度人才簽證等子產品。',
+    25→    25→    descriptionEn: 'São Tomé and Príncipe investment citizenship program. Fast approval, visa-free access, non-CRS jurisdiction, 4-generation coverage. Includes citizenship, business manager visa, and HSP visa sub-products.',
+    26→    26→    category: 'immigration',
+    27→    27→    priceMin: 30000,
+    28→    28→    priceMax: 1000000,
+    29→    29→    currency: 'HKD',
+    30→    30→    commissionRate: 0,
+    31→    31→    commissionFixed: 0,
+    32→    32→    status: 'active',
+    33→    33→  },
+    34→    34→  {
+    35→    35→    name: 'NPC基金',
+    36→    36→    nameEn: 'NPC Fund',
+    37→    37→    emoji: '📈',
+    38→    38→    description: 'NPC基金專注於新興市場及另類投資，為投資者提供多元化資產配置方案。由專業基金經理管理，追求穩健回報。',
+    39→    39→    descriptionEn: 'NPC Fund focuses on emerging markets and alternative investments, offering diversified asset allocation. Managed by professional fund managers for steady returns.',
+    40→    40→    category: 'fund',
+    41→    41→    priceMin: 100000,
+    42→    42→    priceMax: 1560000,
+    43→    43→    currency: 'HKD',
+    44→    44→    commissionRate: 8.0,
+    45→    45→    status: 'active',
+    46→    46→  },
+    47→    47→  {
+    48→    48→    name: '家族信託',
+    49→    49→    nameEn: 'Family Trust',
+    50→    50→    emoji: '🏦',
+    51→    51→    description: '為高淨值家族設立信託架構，實現資產保護、財富傳承及稅務優化。涵蓋離岸信託、目的信託等多種方案。',
+    52→    52→    descriptionEn: 'Establish trust structures for high-net-worth families for asset protection, wealth succession and tax optimization. Includes offshore and purpose trust solutions.',
+    53→    53→    category: 'trust',
+    54→    54→    priceMin: 4500000,
+    55→    55→    priceMax: 4500000,
+    56→    56→    currency: 'HKD',
+    57→    57→    commissionRate: 0,
+    58→    58→    commissionFixed: 0,
+    59→    59→    commissionNegotiable: true,
+    60→    60→    status: 'active',
+    61→    61→  },
+    62→    62→  {
+    63→    63→    name: '公司秘書服務',
+    64→    64→    nameEn: 'Company Secretary Service',
+    65→    65→    emoji: '📋',
+    66→    66→    description: '提供專業公司秘書及合規服務，包括公司註冊、年審、會計記帳、稅務申報等。確保企業持續合規營運。',
+    67→    67→    descriptionEn: 'Professional company secretary and compliance services including incorporation, annual returns, accounting, and tax filing. Ensure ongoing corporate compliance.',
+    68→    68→    category: 'corporate',
+    69→    69→    priceMin: 6000,
+    70→    70→    priceMax: 45000,
+    71→    71→    currency: 'HKD',
+    72→    72→    commissionRate: 0,
+    73→    73→    commissionFixed: 0,
+    74→    74→    commissionNegotiable: true,
+    75→    75→    status: 'active',
+    76→    76→  },
+    77→    77→  {
+    78→    78→    name: 'MyPath AI',
+    79→    79→    nameEn: 'MyPath AI',
+    80→    80→    emoji: '📱',
+    81→    81→    description: 'AI驅動的智能財富管理平台，為客戶提供個性化投資建議、風險評估及資產追蹤。利用大數據分析，精準匹配投資機會。',
+    82→    82→    descriptionEn: 'AI-powered wealth management platform providing personalized investment advice, risk assessment, and asset tracking. Big data analytics for precise investment matching.',
+    83→    83→    category: 'technology',
+    84→    84→    priceMin: 2000,
+    85→    85→    priceMax: 20000,
+    86→    86→    currency: 'HKD',
+    87→    87→    commissionRate: 20.0,
+    88→    88→    status: 'active',
+    89→    89→  },
+    90→    90→  {
+    91→    91→    name: '香港法律服務',
+    92→    92→    nameEn: 'Hong Kong Legal Services',
+    93→    93→    emoji: '⚖️',
+    94→    94→    description: '提供全方位香港法律服務，包括商業訴訟、企業併購法律顧問、合約起草及審閱、知識產權保護、移民法律支援等。由資深執業律師團隊提供專業意見。',
+    95→    95→    descriptionEn: 'Comprehensive Hong Kong legal services including commercial litigation, M&A advisory, contract drafting and review, IP protection, and immigration legal support.',
+    96→    96→    category: 'legal',
+    97→    97→    priceMin: 10000,
+    98→    98→    priceMax: 500000,
+    99→    99→    currency: 'HKD',
+   100→   100→    commissionRate: 12.0,
+   101→   101→    status: 'active',
+   102→   102→  },
+   103→   103→  {
+   104→   104→    name: '家族辦公室專業認可證書課程',
+   105→   105→    nameEn: 'Family Office Professional Certification',
+   106→   106→    emoji: '🎓',
+   107→   107→    description: '專為家族辦公室從業人員設計的專業認可課程，涵蓋家族財富管理、投資策略、稅務規劃、繼承安排等核心模組。完成課程可獲得專業認可資格，提升行業競爭力。',
+   108→   108→    descriptionEn: 'Professional certification course for family office practitioners covering family wealth management, investment strategies, tax planning, and succession. Industry-recognized qualification.',
+   109→   109→    category: 'education',
+   110→   110→    priceMin: 1980,
+   111→   111→    priceMax: 1980,
+   112→   112→    currency: 'HKD',
+   113→   113→    commissionRate: 0,
+   114→   114→    commissionFixed: 0,
+   115→   115→    status: 'active',
+   116→   116→  },
+   117→   117→  {
+   118→   118→    name: '樂天證券黃金CFD交易服務',
+   119→   119→    nameEn: '樂天證券黃金CFD交易服務',
+   120→   120→    emoji: '🥇',
+   121→   121→    description: '與樂天證券黃金合作提供的黃金差價合約（CFD）交易服務，讓客戶以槓桿方式參與國際黃金市場，掌握避險與投資雙重機遇。專業交易平台、低點差、即時報價，適合短線及中長線黃金投資者。',
+   122→   122→    descriptionEn: 'Gold CFD trading service in partnership with Rakuten Securities Bullion. Leveraged access to international gold markets with professional trading platform, tight spreads, and real-time quotes. Suitable for short-term and medium-to-long-term gold investors.',
+   123→   123→    category: 'investment',
+   124→   124→    priceMin: 2000,
+   125→   125→    priceMax: 100000,
+   126→   126→    currency: 'HKD',
+   127→   127→    commissionRate: 0,
+   128→   128→    commissionFixed: 0,
+   129→   129→    commissionNegotiable: true,
+   130→   130→    status: 'active',
+   131→   131→  },
+   132→   132→];
+   133→   133→
+   134→   134→// Sub-products (children of parent products)
+   135→   135→// Key = parent product name, Value = array of sub-products
+   136→   136→const SUB_PRODUCTS: Record<string, Array<{
+   137→   137→  name: string; nameEn: string; emoji: string; description: string; descriptionEn: string;
+   138→   138→  category: string; priceMin: number; priceMax: number; currency: string;
+   139→   139→  commissionRate: number; commissionFixed: number; commissionNegotiable?: boolean; status: string;
+   140→   140→  attachmentUrl?: string;
+   141→   141→}>> = {
+   142→   142→  '日本物業投資': [
+   143→   143→    {
+   144→   144→      name: '栖云8区画 A',
+   145→   145→      nameEn: 'Seiun 8 Kukaku A',
+   146→   146→      emoji: '🏘️',
+   147→   147→      description: '栖云8区画 A型日本物業投資項目，位於優質地段，提供穩定租金回報及資本增值潛力。專業物業管理團隊提供全方位租賃及維護服務。',
+   148→   148→      descriptionEn: 'Seiun 8 Kukaku Type A property investment in premium location. Stable rental yield and capital appreciation potential with full property management service.',
+   149→   149→      category: 'investment',
+   150→   150→      priceMin: 3520000,
+   151→   151→      priceMax: 3520000,
+   152→   152→      currency: 'HKD',
+   153→   153→      commissionRate: 0,
+   154→   154→      commissionFixed: 112128,
+   155→   155→      status: 'active',
+   156→   156→    },
+   157→   157→    {
+   158→   158→      name: '栖云8区画 B',
+   159→   159→      nameEn: 'Seiun 8 Kukaku B',
+   160→   160→      emoji: '🏘️',
+   161→   161→      description: '栖云8区画 B型日本物業投資項目，適合中型投資者，平衡租金收益與升值空間。包含物業管理及稅務申報支援服務。',
+   162→   162→      descriptionEn: 'Seiun 8 Kukaku Type B property investment for mid-scale investors. Balanced rental income and appreciation potential with management and tax support.',
+   163→   163→      category: 'investment',
+   164→   164→      priceMin: 3245000,
+   165→   165→      priceMax: 3245000,
+   166→   166→      currency: 'HKD',
+   167→   167→      commissionRate: 0,
+   168→   168→      commissionFixed: 103368,
+   169→   169→      status: 'active',
+   170→   170→    },
+   171→   171→    {
+   172→   172→      name: '栖云8区画 C1',
+   173→   173→      nameEn: 'Seiun 8 Kukaku C1',
+   174→   174→      emoji: '🏘️',
+   175→   175→      description: '栖云8区画 C1型高端日本物業投資項目，位於核心地段，提供卓越租金回報率。配套專業租賃管理及年度財務報告服務。',
+   176→   176→      descriptionEn: 'Seiun 8 Kukaku C1 premium property investment in core location. Exceptional rental yield with professional leasing management and annual financial reporting.',
+   177→   177→      category: 'investment',
+   178→   178→      priceMin: 3355000,
+   179→   179→      priceMax: 3355000,
+   180→   180→      currency: 'HKD',
+   181→   181→      commissionRate: 0,
+   182→   182→      commissionFixed: 106872,
+   183→   183→      status: 'active',
+   184→   184→    },
+   185→   185→    {
+   186→   186→      name: '栖云8区画 C2',
+   187→   187→      nameEn: 'Seiun 8 Kukaku C2',
+   188→   188→      emoji: '🏘️',
+   189→   189→      description: '栖云8区画 C2型高端日本物業投資項目，延續C系列優質選址標準，配備完善物業管理及投資組合優化建議。',
+   190→   190→      descriptionEn: 'Seiun 8 Kukaku C2 premium property continuing the C-series quality standard. Full property management and portfolio optimization advisory included.',
+   191→   191→      category: 'investment',
+   192→   192→      priceMin: 3355000,
+   193→   193→      priceMax: 3355000,
+   194→   194→      currency: 'HKD',
+   195→   195→      commissionRate: 0,
+   196→   196→      commissionFixed: 106872,
+   197→   197→      status: 'active',
+   198→   198→    },
+   199→   199→    {
+   200→   200→      name: '栖云8区画 C3',
+   201→   201→      nameEn: 'Seiun 8 Kukaku C3',
+   202→   202→      emoji: '🏘️',
+   203→   203→      description: '栖云8区画 C3型高端日本物業投資項目，精選黃金地段物業，提供穩健投資回報。包含租戶篩選及物業保險安排服務。',
+   204→   204→      descriptionEn: 'Seiun 8 Kukaku C3 premium property in prime location. Steady investment returns with tenant screening and property insurance arrangement services.',
+   205→   205→      category: 'investment',
+   206→   206→      priceMin: 3355000,
+   207→   207→      priceMax: 3355000,
+   208→   208→      currency: 'HKD',
+   209→   209→      commissionRate: 0,
+   210→   210→      commissionFixed: 106872,
+   211→   211→      status: 'active',
+   212→   212→    },
+   213→   213→    {
+   214→   214→      name: '栖云8区画 C4',
+   215→   215→      nameEn: 'Seiun 8 Kukaku C4',
+   216→   216→      emoji: '🏘️',
+   217→   217→      description: '栖云8区画 C4型高端日本物業投資項目，位於發展潛力區域，中長期資本增值前景優越。附設翻新及資產提升方案。',
+   218→   218→      descriptionEn: 'Seiun 8 Kukaku C4 premium property in high-growth area. Superior mid-to-long term capital appreciation with renovation and asset enhancement plans.',
+   219→   219→      category: 'investment',
+   220→   220→      priceMin: 3272500,
+   221→   221→      priceMax: 3272500,
+   222→   222→      currency: 'HKD',
+   223→   223→      commissionRate: 0,
+   224→   224→      commissionFixed: 104244,
+   225→   225→      status: 'active',
+   226→   226→    },
+   227→   227→    {
+   228→   228→      name: '栖云8区画 C5',
+   229→   229→      nameEn: 'Seiun 8 Kukaku C5',
+   230→   230→      emoji: '🏘️',
+   231→   231→      description: '栖云8区画 C5型頂級日本物業投資項目，精選核心地段稀缺物業，提供最高規格物業管理及私人禮賓服務。',
+   232→   232→      descriptionEn: 'Seiun 8 Kukaku C5 top-tier property in scarce core location. Premium property management and private concierge services at the highest standard.',
+   233→   233→      category: 'investment',
+   234→   234→      priceMin: 3410000,
+   235→   235→      priceMax: 3410000,
+   236→   236→      currency: 'HKD',
+   237→   237→      commissionRate: 0,
+   238→   238→      commissionFixed: 108624,
+   239→   239→      status: 'active',
+   240→   240→    },
+   241→   241→  ],
+   242→   242→  'NPC基金': [
+   243→   243→    {
+   244→   244→      name: 'NPC基金投資方案',
+   245→   245→      nameEn: 'NPC Fund Investment Plan',
+   246→   246→      emoji: '📈',
+   247→   247→      description: 'NPC基金投資方案，提供靈活投資額度，由專業基金經理管理，專注新興市場及另類投資，追求穩健回報及資本增值。',
+   248→   248→      descriptionEn: 'NPC Fund investment plan with flexible investment amounts. Managed by professional fund managers focusing on emerging markets and alternative investments for steady returns.',
+   249→   249→      category: 'fund',
+   250→   250→      priceMin: 100000,
+   251→   251→      priceMax: 1560000,
+   252→   252→      currency: 'HKD',
+   253→   253→      commissionRate: 8.0,
+   254→   254→      commissionFixed: 0,
+   255→   255→      attachmentUrl: '/attachments/npc_fund_presentation.pdf',
+   256→   256→      status: 'active',
+   257→   257→    },
+   258→   258→  ],
+   259→   259→  '家族辦公室專業認可證書課程': [
+   260→   260→    {
+   261→   261→      name: '家族辦公室專業認可證書課程',
+   262→   262→      nameEn: 'Family Office Professional Certification',
+   263→   263→      emoji: '🎓',
+   264→   264→      description: '專為家族辦公室從業人員設計的專業認可課程，涵蓋家族財富管理、投資策略、稅務規劃、繼承安排等核心模組。完成課程可獲得專業認可資格，提升行業競爭力。',
+   265→   265→      descriptionEn: 'Professional certification course for family office practitioners covering family wealth management, investment strategies, tax planning, and succession. Industry-recognized qualification.',
+   266→   266→      category: 'education',
+   267→   267→      priceMin: 1980,
+   268→   268→      priceMax: 1980,
+   269→   269→      currency: 'HKD',
+   270→   270→      commissionRate: 0,
+   271→   271→      commissionFixed: 600,
+   272→   272→      status: 'active',
+   273→   273→    },
+   274→   274→  ],
+   275→   275→  '公司秘書服務': [
+   276→   276→    {
+   277→   277→      name: 'Damon Lewis 公司秘書服務',
+   278→   278→      nameEn: 'Damon Lewis Company Secretary Service',
+   279→   279→      emoji: '📋',
+   280→   280→      description: 'Damon Lewis 專業公司秘書服務，提供公司年審、法定申報、董事會議安排等合規支援。',
+   281→   281→      descriptionEn: 'Damon Lewis professional company secretary service for annual returns, statutory filings, and board meeting arrangements.',
+   282→   282→      category: 'corporate',
+   283→   283→      priceMin: 6000,
+   284→   284→      priceMax: 6000,
+   285→   285→      currency: 'HKD',
+   286→   286→      commissionRate: 0,
+   287→   287→      commissionFixed: 0,
+   288→   288→      commissionNegotiable: true,
+   289→   289→      status: 'active',
+   290→   290→    },
+   291→   291→    {
+   292→   292→      name: 'Damon Lewis 會計及稅務',
+   293→   293→      nameEn: 'Damon Lewis Accounting & Tax',
+   294→   294→      emoji: '📋',
+   295→   295→      description: 'Damon Lewis 會計及稅務服務，提供專業記帳、稅務申報、財務報表編製等全方位會計支援。',
+   296→   296→      descriptionEn: 'Damon Lewis accounting and tax services including bookkeeping, tax filing, and financial statement preparation.',
+   297→   297→      category: 'corporate',
+   298→   298→      priceMin: 45000,
+   299→   299→      priceMax: 45000,
+   300→   300→      currency: 'HKD',
+   301→   301→      commissionRate: 0,
+   302→   302→      commissionFixed: 0,
+   303→   303→      commissionNegotiable: true,
+   304→   304→      status: 'active',
+   305→   305→    },
+   306→   306→    {
+   307→   307→      name: 'Damon Lewis 公司成立與合規',
+   308→   308→      nameEn: 'Damon Lewis Company Formation & Compliance',
+   309→   309→      emoji: '📋',
+   310→   310→      description: 'Damon Lewis 公司成立與合規服務，涵蓋香港及離岸公司註冊、商業登記、合規架構設立。',
+   311→   311→      descriptionEn: 'Damon Lewis company formation and compliance services covering Hong Kong and offshore company registration.',
+   312→   312→      category: 'corporate',
+   313→   313→      priceMin: 8800,
+   314→   314→      priceMax: 8800,
+   315→   315→      currency: 'HKD',
+   316→   316→      commissionRate: 0,
+   317→   317→      commissionFixed: 0,
+   318→   318→      commissionNegotiable: true,
+   319→   319→      status: 'active',
+   320→   320→    },
+   321→   321→    {
+   322→   322→      name: 'Damon Lewis 中小企融資顧問',
+   323→   323→      nameEn: 'Damon Lewis SME Financing Advisory',
+   324→   324→      emoji: '📋',
+   325→   325→      description: 'Damon Lewis 中小企融資顧問服務，為中小企業提供融資策略規劃、貸款申請及資金管理顧問。',
+   326→   326→      descriptionEn: 'Damon Lewis SME financing advisory providing fund-raising strategy, loan application and capital management consultancy.',
+   327→   327→      category: 'corporate',
+   328→   328→      priceMin: 20000,
+   329→   329→      priceMax: 20000,
+   330→   330→      currency: 'HKD',
+   331→   331→      commissionRate: 0,
+   332→   332→      commissionFixed: 0,
+   333→   333→      commissionNegotiable: true,
+   334→   334→      status: 'active',
+   335→   335→    },
+   336→   336→    {
+   337→   337→      name: 'Damon Lewis BUD專項基金申請',
+   338→   338→      nameEn: 'Damon Lewis BUD Fund Application',
+   339→   339→      emoji: '📋',
+   340→   340→      description: 'Damon Lewis BUD專項基金申請服務，協助企業申請品牌發展、升級轉型及拓展內銷市場基金。',
+   341→   341→      descriptionEn: 'Damon Lewis BUD Fund application service assisting enterprises in applying for brand development, upgrading and domestic market expansion funds.',
+   342→   342→      category: 'corporate',
+   343→   343→      priceMin: 20000,
+   344→   344→      priceMax: 20000,
+   345→   345→      currency: 'HKD',
+   346→   346→      commissionRate: 0,
+   347→   347→      commissionFixed: 0,
+   348→   348→      commissionNegotiable: true,
+   349→   349→      status: 'active',
+   350→   350→    },
+   351→   351→    {
+   352→   352→      name: 'Damon Lewis 貸款服務',
+   353→   353→      nameEn: 'Damon Lewis Loan Services',
+   354→   354→      emoji: '📋',
+   355→   355→      description: 'Damon Lewis 貸款服務，提供商業貸款、企業融資及資金周轉方案，佣金另議。',
+   356→   356→      descriptionEn: 'Damon Lewis loan services providing commercial loans, enterprise financing and cash flow solutions. Commission negotiable.',
+   357→   357→      category: 'corporate',
+   358→   358→      priceMin: 0,
+   359→   359→      priceMax: 0,
+   360→   360→      currency: 'HKD',
+   361→   361→      commissionRate: 0,
+   362→   362→      commissionFixed: 0,
+   363→   363→      commissionNegotiable: true,
+   364→   364→      status: 'active',
+   365→   365→    },
+   366→   366→    {
+   367→   367→      name: 'Damon Lewis Plan D.2 (公司秘書+會計稅務+公司成立)',
+   368→   368→      nameEn: 'Damon Lewis Plan D.2 (Secretary+Accounting+Formation)',
+   369→   369→      emoji: '📋',
+   370→   370→      description: 'Damon Lewis Plan D.2 套裝，包含公司秘書服務、會計及稅務、公司成立與合規三大服務。',
+   371→   371→      descriptionEn: 'Damon Lewis Plan D.2 package including company secretary, accounting & tax, and company formation & compliance.',
+   372→   372→      category: 'corporate',
+   373→   373→      priceMin: 29800,
+   374→   374→      priceMax: 29800,
+   375→   375→      currency: 'HKD',
+   376→   376→      commissionRate: 0,
+   377→   377→      commissionFixed: 0,
+   378→   378→      commissionNegotiable: true,
+   379→   379→      status: 'active',
+   380→   380→    },
+   381→   381→    {
+   382→   382→      name: 'Damon Lewis Plan D.3 (公司秘書+公司成立+融資顧問+BUD基金)',
+   383→   383→      nameEn: 'Damon Lewis Plan D.3 (Secretary+Formation+Financing+BUD)',
+   384→   384→      emoji: '📋',
+   385→   385→      description: 'Damon Lewis Plan D.3 套裝，包含公司秘書服務、公司成立與合規、中小企融資顧問及BUD專項基金申請四大服務。',
+   386→   386→      descriptionEn: 'Damon Lewis Plan D.3 package including company secretary, company formation, SME financing advisory and BUD Fund application.',
+   387→   387→      category: 'corporate',
+   388→   388→      priceMin: 39998,
+   389→   389→      priceMax: 39998,
+   390→   390→      currency: 'HKD',
+   391→   391→      commissionRate: 0,
+   392→   392→      commissionFixed: 0,
+   393→   393→      commissionNegotiable: true,
+   394→   394→      status: 'active',
+   395→   395→    },
+   396→   396→  ],
+   397→   397→  '家族信託': [
+   398→   398→    {
+   399→   399→      name: '設立香港家族信託',
+   400→   400→      nameEn: 'Set Up Hong Kong Family Trust',
+   401→   401→      emoji: '🏦',
+   402→   402→      description: '設立香港家族信託架構，實現資產保護、財富傳承及稅務優化。涵蓋信託契約起草、受託人安排、資產注入及合規申報等全套服務，收費HK$4,500,000起，佣金另議。',
+   403→   403→      descriptionEn: 'Set up a Hong Kong family trust structure for asset protection, wealth succession and tax optimization. Full service including trust deed drafting, trustee arrangement, asset injection and compliance. HK$4,500,000 or more, commission negotiable.',
+   404→   404→      category: 'trust',
+   405→   405→      priceMin: 4500000,
+   406→   406→      priceMax: 4500000,
+   407→   407→      currency: 'HKD',
+   408→   408→      commissionRate: 0,
+   409→   409→      commissionFixed: 0,
+   410→   410→      commissionNegotiable: true,
+   411→   411→      status: 'active',
+   412→   412→    },
+   413→   413→  ],
+   414→   414→  '聖多美公民計劃/日本高度人才套裝': [
+   415→   415→    {
+   416→   416→      name: '聖多美公民身份',
+   417→   417→      nameEn: 'STP Citizenship',
+   418→   418→      emoji: '🇸🇹',
+   419→   419→      description: '聖多美及普林西比投資入籍計劃，快速審批、免簽多國，助力全球資產配置及出行便利。非CRS管轄區，4代覆蓋，完整公民身份。',
+   420→   420→      descriptionEn: 'São Tomé and Príncipe investment citizenship program. Fast approval, visa-free access, non-CRS jurisdiction, 4-generation coverage.',
+   421→   421→      category: 'immigration',
+   422→   422→      priceMin: 1000000,
+   423→   423→      priceMax: 1000000,
+   424→   424→      currency: 'HKD',
+   425→   425→      commissionRate: 0,
+   426→   426→      commissionFixed: 60000,
+   427→   427→      status: 'active',
+   428→   428→    },
+   429→   429→    {
+   430→   430→      name: '日本經營管理者簽/首次設定',
+   431→   431→      nameEn: 'STP Japan Business Manager Visa Setup',
+   432→   432→      emoji: '🇯🇵',
+   433→   433→      description: '聖多美公民申請日本經營管理者簽證首次設定全套服務，包含在留資格申請、住址登記、銀行開戶等首次設定，一站式解決落地需求。',
+   434→   434→      descriptionEn: 'Full setup service for STP citizens applying for Japan Business Manager visa. Includes residency application, address registration, bank account opening.',
+   435→   435→      category: 'immigration',
+   436→   436→      priceMin: 150000,
+   437→   437→      priceMax: 150000,
+   438→   438→      currency: 'HKD',
+   439→   439→      commissionRate: 0,
+   440→   440→      commissionFixed: 40000,
+   441→   441→      status: 'active',
+   442→   442→    },
+   443→   443→    {
+   444→   444→      name: '經營管理者續簽',
+   445→   445→      nameEn: 'STP Business Manager Visa Renewal',
+   446→   446→      emoji: '🇯🇵',
+   447→   447→      description: '日本經營管理者簽證續期及年度管理套裝，包含在留期間更新、住址變更登記、稅務申報協助等，確保持續合規在留。',
+   448→   448→      descriptionEn: 'Japan Business Manager visa renewal and annual management package. Includes residency renewal, address change registration, tax filing assistance.',
+   449→   449→      category: 'immigration',
+   450→   450→      priceMin: 30000,
+   451→   451→      priceMax: 30000,
+   452→   452→      currency: 'HKD',
+   453→   453→      commissionRate: 0,
+   454→   454→      commissionFixed: 8000,
+   455→   455→      status: 'active',
+   456→   456→    },
+   457→   457→    {
+   458→   458→      name: '日本高度人才套裝/首次設定',
+   459→   459→      nameEn: 'STP Japan Highly Skilled Professional Setup',
+   460→   460→      emoji: '🇯🇵',
+   461→   461→      description: '聖多美公民申請日本高度人才簽證全套服務，包含資格評估、文件準備、申請遞交及後續跟進，最快1年可申請永住。',
+   462→   462→      descriptionEn: 'Full service for STP citizens applying for Japan Highly Skilled Professional visa. Includes assessment, document preparation, application and follow-up.',
+   463→   463→      category: 'immigration',
+   464→   464→      priceMin: 350000,
+   465→   465→      priceMax: 350000,
+   466→   466→      currency: 'HKD',
+   467→   467→      commissionRate: 0,
+   468→   468→      commissionFixed: 80000,
+   469→   469→      status: 'active',
+   470→   470→    },
+   471→   471→    {
+   472→   472→      name: '高度人才套裝',
+   473→   473→      nameEn: 'STP Highly Skilled Professional Package',
+   474→   474→      emoji: '🇯🇵',
+   475→   475→      description: '日本高度人才簽證續期及年度管理套裝，包含積分更新評估、續期申請、稅務規劃協助等，確保簽證持續有效。',
+   476→   476→      descriptionEn: 'Japan HSP visa renewal and annual management. Includes points recalculation, renewal application, tax planning assistance.',
+   477→   477→      category: 'immigration',
+   478→   478→      priceMin: 50000,
+   479→   479→      priceMax: 50000,
+   480→   480→      currency: 'HKD',
+   481→   481→      commissionRate: 0,
+   482→   482→      commissionFixed: 12000,
+   483→   483→      status: 'active',
+   484→   484→    },
+   485→   485→  ],
+   486→   486→  '樂天證券黃金CFD交易服務': [
+   487→   487→    {
+   488→   488→      name: 'Standard Gold CFD Trading Account',
+   489→   489→      nameEn: 'Standard Gold CFD Trading Account',
+   490→   490→      emoji: '🥇',
+   491→   491→      description: '標準黃金CFD交易賬戶，最低開戶存款2,000港元，享受樂天證券黃金專業交易平台、實時市場報價及低點差交易體驗。適合初學者及中級黃金投資者，提供完善的教育資源及客戶支援。',
+   492→   492→      descriptionEn: 'Standard Gold CFD trading account with minimum opening deposit of HKD 2,000. Access to Rakuten Securities Bullion professional trading platform, real-time market quotes, and tight spreads. Suitable for beginners and intermediate gold investors with comprehensive educational resources and customer support.',
+   493→   493→      category: 'investment',
+   494→   494→      priceMin: 2000,
+   495→   495→      priceMax: 100000,
+   496→   496→      currency: 'HKD',
+   497→   497→      commissionRate: 0,
+   498→   498→      commissionFixed: 0,
+   499→   499→      commissionNegotiable: true,
+   500→   500→      status: 'active',
+   501→   501→    },
+   502→   502→  ],
+   503→   503→};
+   504→   504→
+   505→   505→const SAMPLE_USERS = [
+   506→   506→  { email: 'admin@mclub.com', name: 'MCLUB Admin', role: 'admin', password: 'admin123' },
+   507→   507→  { email: 'chan@mypath.hk', name: '陳志明', role: 'director', password: 'director123' },
+   508→   508→  { email: 'lee@mypath.hk', name: '李美琪', role: 'director', password: 'director123' },
+   509→   509→  { email: 'wong@mypath.hk', name: '黃偉業', role: 'director', password: 'director123' },
+   510→   510→  { email: 'bosco@mclub.com', name: 'Bosco', role: 'director', password: 'demo123' },
+   511→   511→  { email: 'damon@mclub.com', name: 'Damon Lewis', role: 'director', password: 'demo123' },
+   512→   512→];
+   513→   513→
+   514→   514→const SAMPLE_CUSTOMERS = [
+   515→   515→  { name: '張偉豪', email: 'cheung@gmail.com', phone: '+852 9123 4567', company: '偉豪投資有限公司', nationality: 'HK', status: 'active' },
+   516→   516→  { name: 'Emily Chen', email: 'emily.chen@yahoo.com', phone: '+852 9876 5432', company: 'Chen Holdings Ltd', nationality: 'HK', status: 'active' },
+   517→   517→  { name: '林大衛', email: 'david.lin@outlook.com', phone: '+852 6789 0123', company: null, nationality: 'TW', status: 'prospect' },
+   518→   518→  { name: 'Sarah Wong', email: 'sarah.wong@gmail.com', phone: '+852 5432 1098', company: 'Wong Family Office', nationality: 'HK', status: 'active' },
+   519→   519→  { name: '吳建國', email: 'wu.jianguo@163.com', phone: '+86 138 0000 1234', company: '吳氏集團', nationality: 'CN', status: 'active' },
+   520→   520→];
+   521→   521→
+   522→   522→const SAMPLE_EVENTS = [
+   523→   523→  { title: 'MCLUB 2026 夏季投資論壇', description: '探討家族辦公室資產配置策略，邀請行業專家分享市場見解', type: 'seminar', date: '2026-07-15T14:00:00', location: '香港四季酒店宴會廳', maxAttendees: 50, status: 'upcoming' },
+   524→   524→  { title: '日本物業投資說明會', description: '大阪物業投資機會深度解析，6%租金保證方案', type: 'webinar', date: '2026-07-22T10:00:00', location: '線上 Zoom 會議', maxAttendees: 30, status: 'upcoming' },
+   525→   525→  { title: 'VFK健康產品體驗日', description: '產品試用及健康諮詢，會員專享', type: 'training', date: '2026-08-05T15:00:00', location: 'MCLUB會所', maxAttendees: 20, status: 'upcoming' },
+   526→   526→];
+   527→   527→
+   528→   528→const SAMPLE_ORDERS = [
+   529→   529→  { customerIndex: 0, productIndex: 0, directorIndex: 1, status: 'completed', amount: 8500000, currency: 'JPY', notes: '東京新宿區住宅單位' },
+   530→   530→  { customerIndex: 1, productIndex: 3, directorIndex: 1, status: 'processing', amount: 200000, currency: 'HKD', notes: '離岸信託設立' },
+   531→   531→  { customerIndex: 3, productIndex: 1, directorIndex: 2, status: 'pending', amount: 200000, currency: 'USD', notes: '聖多美投資入籍申請' },
+   532→   532→  { customerIndex: 2, productIndex: 5, directorIndex: 2, status: 'completed', amount: 12000, currency: 'HKD', notes: 'MyPath AI 年度訂閱' },
+   533→   533→  { customerIndex: 4, productIndex: 2, directorIndex: 1, status: 'completed', amount: 5000000, currency: 'HKD', notes: 'NPC基金投資' },
+   534→   534→  { customerIndex: 4, productIndex: 7, directorIndex: 1, status: 'processing', amount: 88000, currency: 'HKD', notes: '家族辦公室認可證書課程報名' },
+   535→   535→  { customerIndex: 1, productIndex: 6, directorIndex: 2, status: 'pending', amount: 150000, currency: 'HKD', notes: '企業合併法律顧問服務' },
+   536→   536→];
+   537→   537→
+   538→   538→async function seed() {
+   539→   539→  console.log('🌱 Seeding database...');
+   540→   540→
+   541→   541→  // Clear existing data
+   542→   542→  await db.notification.deleteMany();
+   543→   543→  await db.notice.deleteMany();
+   544→   544→  await db.eventParticipant.deleteMany();
+   545→   545→  await db.eventRegistration.deleteMany();
+   546→   546→  await db.event.deleteMany();
+   547→   547→  await db.commission.deleteMany();
+   548→   548→  await db.order.deleteMany();
+   549→   549→  await db.customer.deleteMany();
+   550→   550→  await db.product.deleteMany();
+   551→   551→  await db.user.deleteMany();
+   552→   552→
+   553→   553→  // Create users
+   554→   554→  console.log('Creating users...');
+   555→   555→  const users: any[] = [];
+   556→   556→  for (const u of SAMPLE_USERS) {
+   557→   557→    const hashedPassword = await hash(u.password, 10);
+   558→   558→    const user = await db.user.create({
+   559→   559→      data: { email: u.email, name: u.name, role: u.role, password: hashedPassword },
+   560→   560→    });
+   561→   561→    users.push(user);
+   562→   562→  }
+   563→   563→
+   564→   564→  // Create parent products
+   565→   565→  console.log('Creating parent products...');
+   566→   566→  const products: any[] = [];
+   567→   567→  for (const p of PARENT_PRODUCTS) {
+   568→   568→    const product = await db.product.create({ data: p });
+   569→   569→    products.push(product);
+   570→   570→  }
+   571→   571→
+   572→   572→  // Create sub-products (children)
+   573→   573→  console.log('Creating sub-products...');
+   574→   574→  for (const product of products) {
+   575→   575→    const children = SUB_PRODUCTS[product.name];
+   576→   576→    if (children) {
+   577→   577→      for (const child of children) {
+   578→   578→        const subProduct = await db.product.create({
+   579→   579→          data: { ...child, parentId: product.id },
+   580→   580→        });
+   581→   581→        products.push(subProduct);
+   582→   582→      }
+   583→   583→    }
+   584→   584→  }
+   585→   585→
+   586→   586→  // Create customers
+   587→   587→  console.log('Creating customers...');
+   588→   588→  const customers: any[] = [];
+   589→   589→  for (const c of SAMPLE_CUSTOMERS) {
+   590→   590→    const customer = await db.customer.create({
+   591→   591→      data: {
+   592→   592→        name: c.name,
+   593→   593→        email: c.email,
+   594→   594→        phone: c.phone,
+   595→   595→        company: c.company,
+   596→   596→        nationality: c.nationality,
+   597→   597→        status: c.status,
+   598→   598→        referrerId: users[Math.floor(Math.random() * 2) + 1].id, // random director
+   599→   599→      },
+   600→   600→    });
+   601→   601→    customers.push(customer);
+   602→   602→  }
+   603→   603→
+   604→   604→  // Create orders
+   605→   605→  console.log('Creating orders...');
+   606→   606→  for (const o of SAMPLE_ORDERS) {
+   607→   607→    const product = products[o.productIndex];
+   608→   608→    const commissionAmount = o.amount * (product.commissionRate / 100);
+   609→   609→    const order = await db.order.create({
+   610→   610→      data: {
+   611→   611→        customerId: customers[o.customerIndex].id,
+   612→   612→        productId: product.id,
+   613→   613→        directorId: users[o.directorIndex].id,
+   614→   614→        status: o.status,
+   615→   615→        amount: o.amount,
+   616→   616→        currency: o.currency,
+   617→   617→        commission: commissionAmount,
+   618→   618→        notes: o.notes,
+   619→   619→      },
+   620→   620→    });
+   621→   621→
+   622→   622→    // Create commission for completed/processing orders
+   623→   623→    if (o.status === 'completed') {
+   624→   624→      await db.commission.create({
+   625→   625→        data: {
+   626→   626→          directorId: users[o.directorIndex].id,
+   627→   627→          orderId: order.id,
+   628→   628→          amount: commissionAmount,
+   629→   629→          currency: o.currency,
+   630→   630→          status: 'paid',
+   631→   631→          paidAt: new Date(),
+   632→   632→        },
+   633→   633→      });
+   634→   634→    } else if (o.status === 'processing') {
+   635→   635→      await db.commission.create({
+   636→   636→        data: {
+   637→   637→          directorId: users[o.directorIndex].id,
+   638→   638→          orderId: order.id,
+   639→   639→          amount: commissionAmount,
+   640→   640→          currency: o.currency,
+   641→   641→          status: 'pending',
+   642→   642→        },
+   643→   643→      });
+   644→   644→    }
+   645→   645→  }
+   646→   646→
+   647→   647→  // Create events
+   648→   648→  console.log('Creating events...');
+   649→   649→  for (const e of SAMPLE_EVENTS) {
+   650→   650→    const event = await db.event.create({
+   651→   651→      data: {
+   652→   652→        title: e.title,
+   653→   653→        description: e.description,
+   654→   654→        type: e.type,
+   655→   655→        date: new Date(e.date),
+   656→   656→        location: e.location,
+   657→   657→        maxAttendees: e.maxAttendees,
+   658→   658→        status: e.status,
+   659→   659→      },
+   660→   660→    });
+   661→   661→
+   662→   662→    // Add some participants
+   663→   663→    for (let i = 1; i <= 2; i++) {
+   664→   664→      await db.eventParticipant.create({
+   665→   665→        data: {
+   666→   666→          eventId: event.id,
+   667→   667→          userId: users[i].id,
+   668→   668→          status: 'registered',
+   669→   669→        },
+   670→   670→      });
+   671→   671→    }
+   672→   672→  }
+   673→   673→
+   674→   674→  // Create notices
+   675→   675→  console.log('Creating notices...');
+   676→   676→  const notices = [
+   677→   677→    {
+   678→   678→      title: '系統升級通知',
+   679→   679→      content: 'MCLUB CRM已升級至v3.0版本，新增JWT認證、分頁功能及客戶詳情頁面。',
+   680→   680→      category: 'announcement',
+   681→   681→      targetRoles: 'admin,director',
+   682→   682→      authorId: users[0].id,
+   683→   683→      isPinned: true,
+   684→   684→      isActive: true,
+   685→   685→    },
+   686→   686→    {
+   687→   687→      title: '夏季投資論壇報名開放',
+   688→   688→      content: 'MCLUB 2026夏季投資論壇現已接受報名，名額有限，先到先得。',
+   689→   689→      category: 'announcement',
+   690→   690→      targetRoles: 'admin,director',
+   691→   691→      authorId: users[0].id,
+   692→   692→      isPinned: false,
+   693→   693→      isActive: true,
+   694→   694→    },
+   695→   695→    {
+   696→   696→      title: '合規政策更新',
+   697→   697→      content: '請所有總監務必閱讀最新的KYC/AML合規政策，於2026年7月1日前完成培訓。',
+   698→   698→      category: 'policy',
+   699→   699→      targetRoles: 'director',
+   700→   700→      authorId: users[0].id,
+   701→   701→      isPinned: true,
+   702→   702→      isActive: true,
+   703→   703→    },
+   704→   704→  ];
+   705→   705→  for (const n of notices) {
+   706→   706→    await db.notice.create({ data: n });
+   707→   707→  }
+   708→   708→
+   709→   709→  // Create notifications
+   710→   710→  console.log('Creating notifications...');
+   711→   711→  const notifications = [
+   712→   712→    { userId: users[1].id, title: '新訂單通知', message: '張偉豪的日本物業訂單已完成處理', type: 'success' },
+   713→   713→    { userId: users[2].id, title: '活動提醒', message: '日本物業投資講座將於7月15日舉行', type: 'info' },
+   714→   714→    { userId: users[1].id, title: '佣金已到帳', message: 'NPC基金訂單佣金 HK$250,000 已入帳', type: 'success' },
+   715→   715→    { userId: users[3].id, title: '新客戶推薦', message: '林大衛已被添加為潛在客戶', type: 'info' },
+   716→   716→    { userId: users[1].id, title: '課程報名', message: '吳建國已報名家族辦公室專業認可證書課程', type: 'info' },
+   717→   717→  ];
+   718→   718→  for (const n of notifications) {
+   719→   719→    await db.notification.create({ data: n });
+   720→   720→  }
+   721→   721→
+   722→   722→  console.log('✅ Seed completed successfully!');
+   723→   723→  console.log(`   - ${users.length} users created`);
+   724→   724→  console.log(`   - ${products.length} products created`);
+   725→   725→  console.log(`   - ${customers.length} customers created`);
+   726→   726→  console.log(`   - ${SAMPLE_ORDERS.length} orders created`);
+   727→   727→  console.log(`   - ${SAMPLE_EVENTS.length} events created`);
+   728→   728→  console.log(`   - ${notices.length} notices created`);
+   729→   729→}
+   730→   730→
+   731→   731→seed()
+   732→   732→  .catch((e) => {
+   733→   733→    console.error('❌ Seed failed:', e);
+   734→   734→    process.exit(1);
+   735→   735→  })
+   736→   736→  .finally(async () => {
+   737→   737→    await db.$disconnect();
+   738→   738→  });
+   739→   739→
