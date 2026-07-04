@@ -28,21 +28,22 @@ import { fetchWithAuth } from '@/lib/api-helpers';
 import Link from 'next/link';
 
 const NAV_ITEMS: { page: Page; label: string; icon: React.ReactNode; roles: string[] }[] = [
-  { page: 'dashboard', label: '儀表板', icon: <LayoutDashboard className="h-5 w-5" />, roles: ['admin', 'director'] },
+  { page: 'dashboard', label: '儀表板', icon: <LayoutDashboard className="h-5 w-5" />, roles: ['admin', 'director', 'staff'] },
   { page: 'users', label: '用戶管理', icon: <UserCog className="h-5 w-5" />, roles: ['admin'] },
-  { page: 'products', label: '產品管理', icon: <Package className="h-5 w-5" />, roles: ['admin', 'director'] },
-  { page: 'customers', label: '客戶管理', icon: <Users className="h-5 w-5" />, roles: ['admin', 'director'] },
-  { page: 'orders', label: '訂單管理', icon: <ShoppingCart className="h-5 w-5" />, roles: ['admin', 'director'] },
-  { page: 'commissions', label: '佣金管理', icon: <DollarSign className="h-5 w-5" />, roles: ['admin'] },
-  { page: 'events', label: '活動管理', icon: <Calendar className="h-5 w-5" />, roles: ['admin', 'director'] },
-  { page: 'notices', label: '📢 公告', icon: <Megaphone className="h-5 w-5" />, roles: ['admin', 'director'] },
+  { page: 'products', label: '產品管理', icon: <Package className="h-5 w-5" />, roles: ['admin', 'director', 'staff'] },
+  { page: 'customers', label: '客戶管理', icon: <Users className="h-5 w-5" />, roles: ['admin', 'director', 'staff'] },
+  { page: 'orders', label: '訂單管理', icon: <ShoppingCart className="h-5 w-5" />, roles: ['admin', 'director', 'staff'] },
+  { page: 'commissions', label: '佣金管理', icon: <DollarSign className="h-5 w-5" />, roles: ['admin', 'director', 'staff'] },
+  { page: 'events', label: '活動管理', icon: <Calendar className="h-5 w-5" />, roles: ['admin', 'director', 'staff'] },
+  { page: 'notices', label: '📢 公告', icon: <Megaphone className="h-5 w-5" />, roles: ['admin', 'director', 'staff'] },
 
-  { page: 'settings', label: '系統設定', icon: <Settings className="h-5 w-5" />, roles: ['admin', 'director'] },
+  { page: 'settings', label: '系統設定', icon: <Settings className="h-5 w-5" />, roles: ['admin', 'director', 'staff'] },
 ];
 
 const ROLE_LABELS: Record<string, string> = {
   admin: '管理員',
   director: '總監',
+  staff: '員工',
 };
 
 export function Sidebar() {

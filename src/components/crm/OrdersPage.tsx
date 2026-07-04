@@ -137,7 +137,7 @@ function formatPrice(amount: number, currency: string) {
 export function OrdersPage() {
   const { toast } = useToast();
   const { user, preselectedProductId, setPreselectedProductId } = useAppStore();
-  const isDirector = user?.role === 'director';
+  const isDirector = user?.role === 'director' || user?.role === 'staff';
   const [orders, setOrders] = useState<Order[]>([]);
   const [parentProducts, setParentProducts] = useState<Product[]>([]);
   const [directors, setDirectors] = useState<DirectorOption[]>([]);
@@ -209,7 +209,7 @@ export function OrdersPage() {
       });
 
     // Load directors separately
-    fetchWithAuth('/api/users?role=director,admin')
+    fetchWithAuth('/api/users?role=director,admin,staff')
       .then((directorsRes) => {
         if (!cancelled) {
           setDirectors(Array.isArray(directorsRes) ? directorsRes : directorsRes.data || []);
@@ -304,7 +304,7 @@ export function OrdersPage() {
     setOrderNotes('');
     setOrderStatus('prospect');
     setSubProducts([]);
-    if (user?.role === 'director' && user?.id) {
+    if ((user?.role === 'director' || user?.role === 'staff') && user?.id) {
       setSelectedDirectorId(user.id);
     } else {
       setSelectedDirectorId('');

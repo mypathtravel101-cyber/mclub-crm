@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
-import { requireAuth, requireRole } from '@/lib/auth-helpers';
+import { requireAuth, requireRole, isAgentRole } from '@/lib/auth-helpers';
 import { parsePagination, paginatedResponse, getSkipTake } from '@/lib/pagination';
 import { z } from 'zod';
 
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     const { skip, take } = getSkipTake(params);
 
     // Directors only see their own commissions; admin see all
-    const where: Record<string, unknown> = auth.role === 'director' ? { agentId: auth.userId } : {};
+    const where: Record<string, unknown> = isAgentRole(auth.role) ? { agentId: auth.userId } : {};
 
     // Filter by status if provided
     const status = new URL(request.url).searchParams.get('status');

@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requireAuth, isAgentRole } from '@/lib/auth-helpers';
 
 export async function GET(
   request: Request,
@@ -34,7 +34,7 @@ export async function GET(
     }
 
     // Directors can only view their own clients
-    if (auth.role === 'director') {
+    if (isAgentRole(auth.role)) {
       const hasAccess = customer.orders.some((o: { agentId: string | null }) => o.agentId === auth.userId);
       if (!hasAccess) {
         return NextResponse.json({ error: '沒有權限查看此客戶' }, { status: 403 });

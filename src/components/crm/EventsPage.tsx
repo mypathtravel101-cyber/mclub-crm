@@ -138,7 +138,7 @@ export function EventsPage() {
   const { setUnreadNoticeCount, user } = useAppStore();
   // Both admin and director can delete (matches the API permission).
   // The store already has user.role — we use it to show/hide delete buttons.
-  const canDelete = user?.role === 'admin' || user?.role === 'director';
+  const canDelete = user?.role === 'admin' || user?.role === 'director' || user?.role === 'staff';
   const [events, setEvents] = useState<Event[]>([]);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'calendar' | 'list'>('calendar');

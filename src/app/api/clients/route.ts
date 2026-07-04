@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requireAuth, isAgentRole } from '@/lib/auth-helpers';
 
 // Clients route redirects to customers model for consistency
 export async function GET(req: NextRequest) {
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
         },
         orderBy: { createdAt: 'desc' }
       });
-    } else if (role === 'director') {
+    } else if (isAgentRole(role)) {
       customers = await db.customer.findMany({
         where: { referrerId: userId },
         include: {

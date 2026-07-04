@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
-import { requireAuth, requireRole } from '@/lib/auth-helpers';
+import { requireAuth, requireRole, isAgentRole } from '@/lib/auth-helpers';
 import { z } from 'zod';
 
 export async function GET(request: Request) {
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
 
     // Build where clause based on user role from JWT
     const where: Record<string, unknown> = { isActive: true };
-    if (auth.role !== 'admin') {
+    if (auth.role !== 'admin' && !isAgentRole(auth.role)) {
       where.targetRoles = { contains: auth.role };
     }
 

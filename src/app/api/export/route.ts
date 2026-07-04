@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requireAuth, isAgentRole } from '@/lib/auth-helpers';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
     let csv = '';
 
     if (type === 'customers') {
-      const where = auth.role === 'director' ? { orders: { some: { agentId: auth.userId } } } : {};
+      const where = isAgentRole(auth.role) ? { orders: { some: { agentId: auth.userId } } } : {};
       const customers = await db.customer.findMany({
         where,
         orderBy: { createdAt: 'desc' },
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
         csv += toCSVRow([c.name, c.email || '', c.phone || '', c.company || '', c.nationality || '', statusLabel[c.status] || c.status, c.referrer?.name || '', new Date(c.createdAt).toLocaleDateString('zh-HK')]) + '\n';
       }
     } else if (type === 'orders') {
-      const where: Record<string, unknown> = auth.role === 'director' ? { agentId: auth.userId } : {};
+      const where: Record<string, unknown> = isAgentRole(auth.role) ? { agentId: auth.userId } : {};
       const orders = await db.order.findMany({
         where,
         orderBy: { createdAt: 'desc' },
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
         csv += toCSVRow([o.id.slice(0, 8), `${o.product.emoji} ${o.product.name}`, o.customer.name, o.amount.toLocaleString(), o.currency, o.commission.toLocaleString(), statusLabel[o.status] || o.status, o.agent.name, new Date(o.createdAt).toLocaleDateString('zh-HK')]) + '\n';
       }
     } else if (type === 'commissions') {
-      const where = auth.role === 'director' ? { agentId: auth.userId } : {};
+      const where = isAgentRole(auth.role) ? { agentId: auth.userId } : {};
       const commissions = await db.commission.findMany({
         where,
         orderBy: { createdAt: 'desc' },

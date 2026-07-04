@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requireAuth, isAgentRole } from '@/lib/auth-helpers';
 import { parsePagination, paginatedResponse, getSkipTake } from '@/lib/pagination';
 import { z } from 'zod';
 
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
 
     // Directors see their own clients (orders assigned to them) plus all
     // customers who registered for events (auto-created from public registration).
-    if (auth.role === 'director') {
+    if (isAgentRole(auth.role)) {
       const searchConditions = params.search
         ? [
             { name: { contains: params.search } },

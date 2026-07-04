@@ -31,3 +31,11 @@ export function requireRole(payload: JWTPayload, ...roles: string[]): boolean | 
   }
   return true;
 }
+
+/**
+ * Check if a role has "agent-level" access (same as director).
+ * Staff and directors see their own data; admins see everything.
+ */
+export function isAgentRole(role: string): boolean {
+  return role === 'director' || role === 'staff';
+}

@@ -100,8 +100,8 @@ export async function POST(request: Request) {
     const auth = requireAuth(request);
     if (auth instanceof NextResponse) return auth;
 
-    // Both admin and director can create events (per Sidebar role config)
-    const roleCheck = requireRole(auth, 'admin', 'director');
+    // Admin, director, and staff can create events
+    const roleCheck = requireRole(auth, 'admin', 'director', 'staff');
     if (roleCheck instanceof NextResponse) return roleCheck;
 
     const body = await request.json();
@@ -122,7 +122,7 @@ export async function POST(request: Request) {
 
     // Create notifications for all directors and admins
     const targetUsers = await db.user.findMany({
-      where: { role: { in: ['admin', 'director'] } },
+      where: { role: { in: ['admin', 'director', 'staff'] } },
       select: { id: true },
     });
 

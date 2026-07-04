@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requireAuth, isAgentRole } from '@/lib/auth-helpers';
 
 export async function GET(
   request: NextRequest,
@@ -112,7 +112,7 @@ export async function GET(
         recentOrders,
       });
 
-    } else if (role === 'director') {
+    } else if (isAgentRole(role)) {
       // Director dashboard data - customers served by this director (via orders)
       const myOrders = await db.order.findMany({
         where: { agentId: userId },

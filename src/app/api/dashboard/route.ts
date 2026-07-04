@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requireAuth, isAgentRole } from '@/lib/auth-helpers';
 
 // Helper: build weekly & monthly performance arrays from orders
 function buildPerformanceData(orders: { createdAt: Date; amount: number }[]) {
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
     const { userId, role } = auth;
 
     // ── Director: only show their own performance data ──
-    if (role === 'director') {
+    if (isAgentRole(role)) {
       const myOrders = await db.order.findMany({
         where: { agentId: userId },
         include: {

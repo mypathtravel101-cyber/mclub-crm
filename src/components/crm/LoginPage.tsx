@@ -17,7 +17,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [role, setRole] = useState<'director'>('director');
+  const [role, setRole] = useState<'director' | 'staff'>('director');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -260,6 +260,18 @@ export function LoginPage() {
                   >
                     <div className="text-lg font-semibold">總監</div>
                     <div className="text-xs text-muted-foreground">Director</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRole('staff')}
+                    className={`rounded-lg border-2 p-3 text-center transition-all ${
+                      role === 'staff'
+                        ? 'border-green-500 bg-green-50 text-green-900'
+                        : 'border-gray-200 bg-background hover:border-gray-300'
+                    }`}
+                  >
+                    <div className="text-lg font-semibold">員工</div>
+                    <div className="text-xs text-muted-foreground">Staff</div>
                   </button>
                 </div>
               </div>

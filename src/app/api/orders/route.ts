@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth-helpers';
+import { requireAuth, isAgentRole } from '@/lib/auth-helpers';
 import { parsePagination, paginatedResponse, getSkipTake } from '@/lib/pagination';
 
 export async function GET(request: Request) {
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     const { skip, take } = getSkipTake(params);
 
     // Directors only see their own orders; admin see all
-    const whereBase: Record<string, unknown> = auth.role === 'director' ? { agentId: auth.userId } : {};
+    const whereBase: Record<string, unknown> = isAgentRole(auth.role) ? { agentId: auth.userId } : {};
 
     if (params.search) {
       whereBase.OR = [
