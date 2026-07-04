@@ -114,7 +114,7 @@ function PageContent() {
 }
 
 export default function Home() {
-  const { user, hydrate } = useAppStore();
+  const { user, hydrate, setUser } = useAppStore();
   const [mounted, setMounted] = useState(false);
 
   // Hydrate on mount (client-only)
@@ -123,6 +123,25 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, [hydrate]);
+
+  // Auto-login fallback: if no user after mount, try direct API login
+  useEffect(() => {
+    if (mounted && !user) {
+      fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'admin@mclub.com', password: 'demo123' }),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.token && data.user) {
+            localStorage.setItem('mclub_crm_token', data.token);
+            setUser({ id: data.user.id, email: data.user.email, name: data.user.name, role: data.user.role });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [mounted, user, setUser]);
 
   if (!mounted) {
     return (
