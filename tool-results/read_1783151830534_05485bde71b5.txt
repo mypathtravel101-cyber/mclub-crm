@@ -1,0 +1,690 @@
+     1→'use client';
+     2→
+     3→import { useEffect, useState } from 'react';
+     4→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+     5→import { Badge } from '@/components/ui/badge';
+     6→import { Button } from '@/components/ui/button';
+     7→import { Input } from '@/components/ui/input';
+     8→import { Textarea } from '@/components/ui/textarea';
+     9→import { fetchWithAuth } from '@/lib/api-helpers';
+    10→import { cn } from '@/lib/utils';
+    11→import { ArrowLeft, ChevronRight, Save, X, FileDown, ShoppingCart } from 'lucide-react';
+    12→import { useAppStore } from '@/store/app';
+    13→
+    14→interface Product {
+    15→  id: string;
+    16→  name: string;
+    17→  nameEn: string;
+    18→  emoji: string;
+    19→  description: string;
+    20→  descriptionEn: string;
+    21→  category: string;
+    22→  priceMin: number;
+    23→  priceMax: number;
+    24→  currency: string;
+    25→  commissionRate: number;
+    26→  commissionFixed: number;
+    27→  commissionNegotiable: boolean;
+    28→  parentId: string | null;
+    29→  attachmentUrl: string | null;
+    30→  status: string;
+    31→  children?: Product[];
+    32→}
+    33→
+    34→const CATEGORY_COLORS: Record<string, string> = {
+    35→  investment: 'bg-blue-100 text-blue-800',
+    36→  immigration: 'bg-green-100 text-green-800',
+    37→  fund: 'bg-purple-100 text-purple-800',
+    38→  trust: 'bg-amber-100 text-amber-800',
+    39→  corporate: 'bg-cyan-100 text-cyan-800',
+    40→  technology: 'bg-rose-100 text-rose-800',
+    41→  legal: 'bg-red-100 text-red-800',
+    42→  education: 'bg-indigo-100 text-indigo-800',
+    43→  'legal-hk-divorce': 'bg-red-100 text-red-800',
+    44→  'legal-cn-divorce': 'bg-orange-100 text-orange-800',
+    45→  'legal-cn-options': 'bg-yellow-100 text-yellow-800',
+    46→  'legal-extra': 'bg-pink-100 text-pink-800',
+    47→  'legal-extract': 'bg-fuchsia-100 text-fuchsia-800',
+    48→  'legal-represent': 'bg-violet-100 text-violet-800',
+    49→  'legal-criminal': 'bg-rose-100 text-rose-800',
+    50→};
+    51→
+    52→const CATEGORY_LABELS: Record<string, string> = {
+    53→  investment: '投資',
+    54→  immigration: '移民',
+    55→  fund: '基金',
+    56→  trust: '信託',
+    57→  corporate: '企業服務',
+    58→  technology: '科技',
+    59→  legal: '法律',
+    60→  education: '教育',
+    61→  'legal-hk-divorce': '香港離婚收費表',
+    62→  'legal-cn-divorce': '中港離婚收費表',
+    63→  'legal-cn-options': '中港離婚附加選項',
+    64→  'legal-extra': '離婚服務額外收費',
+    65→  'legal-extract': '離婚服務遺項式收費',
+    66→  'legal-represent': '律師代表費用收費表',
+    67→  'legal-criminal': '刑事案件',
+    68→};
+    69→
+    70→const CATEGORY_ACCENT: Record<string, string> = {
+    71→  investment: 'border-l-blue-500',
+    72→  immigration: 'border-l-green-500',
+    73→  fund: 'border-l-purple-500',
+    74→  trust: 'border-l-amber-500',
+    75→  corporate: 'border-l-cyan-500',
+    76→  technology: 'border-l-rose-500',
+    77→  legal: 'border-l-red-500',
+    78→  education: 'border-l-indigo-500',
+    79→  'legal-hk-divorce': 'border-l-red-500',
+    80→  'legal-cn-divorce': 'border-l-orange-500',
+    81→  'legal-cn-options': 'border-l-yellow-500',
+    82→  'legal-extra': 'border-l-pink-500',
+    83→  'legal-extract': 'border-l-fuchsia-500',
+    84→  'legal-represent': 'border-l-violet-500',
+    85→  'legal-criminal': 'border-l-rose-500',
+    86→};
+    87→
+    88→// Ordered category keys for legal sub-categories (controls display order)
+    89→const LEGAL_CATEGORY_ORDER = [
+    90→  'legal-hk-divorce',
+    91→  'legal-cn-divorce',
+    92→  'legal-cn-options',
+    93→  'legal-extra',
+    94→  'legal-extract',
+    95→  'legal-represent',
+    96→  'legal-criminal',
+    97→];
+    98→
+    99→function formatPrice(amount: number, currency: string) {
+   100→  return new Intl.NumberFormat('zh-HK', {
+   101→    style: 'currency',
+   102→    currency: currency || 'HKD',
+   103→    maximumFractionDigits: 0,
+   104→  }).format(amount);
+   105→}
+   106→
+   107→export function SubProductsPage() {
+   108→  const { selectedProductId, setCurrentPage, setSelectedProductId, setPreselectedProductId, user } = useAppStore();
+   109→  const isAdmin = user?.role === 'admin';
+   110→  const [parentProduct, setParentProduct] = useState<Product | null>(null);
+   111→  const [subProducts, setSubProducts] = useState<Product[]>([]);
+   112→  const [loading, setLoading] = useState(true);
+   113→  const [editingId, setEditingId] = useState<string | null>(null);
+   114→  const [editData, setEditData] = useState<{
+   115→    priceMin: number;
+   116→    priceMax: number;
+   117→    commissionFixed: number;
+   118→    commissionRate: number;
+   119→    description: string;
+   120→  } | null>(null);
+   121→
+   122→  useEffect(() => {
+   123→    if (!selectedProductId) return;
+   124→    let cancelled = false;
+   125→
+   126→    const fetchData = async () => {
+   127→      setLoading(true);
+   128→      try {
+   129→        // Fetch parent product
+   130→        const parentRes = await fetchWithAuth(`/api/products/${selectedProductId}`);
+   131→        const parentData = parentRes.data !== undefined ? parentRes.data : parentRes;
+   132→        if (!cancelled && parentData) {
+   133→          setParentProduct(parentData);
+   134→        }
+   135→
+   136→        // Fetch sub-products (children)
+   137→        const childrenRes = await fetchWithAuth(`/api/products?limit=100&parentId=${selectedProductId}`);
+   138→        const childrenData = childrenRes.data !== undefined ? childrenRes.data : childrenRes;
+   139→        if (!cancelled) {
+   140→          setSubProducts(Array.isArray(childrenData) ? childrenData : []);
+   141→        }
+   142→      } catch (err) {
+   143→        console.error('Failed to fetch products:', err);
+   144→      } finally {
+   145→        if (!cancelled) setLoading(false);
+   146→      }
+   147→    };
+   148→
+   149→    fetchData();
+   150→    return () => { cancelled = true; };
+   151→  }, [selectedProductId]);
+   152→
+   153→  const handleBack = () => {
+   154→    setSelectedProductId(null);
+   155→    setCurrentPage('products');
+   156→  };
+   157→
+   158→  const handleSubProductClick = (product: Product) => {
+   159→    setSelectedProductId(product.id);
+   160→    setCurrentPage('product-detail');
+   161→  };
+   162→
+   163→  const handleNewOrder = (product: Product) => {
+   164→    setPreselectedProductId(product.id);
+   165→    setCurrentPage('orders');
+   166→  };
+   167→
+   168→  const startEdit = (product: Product) => {
+   169→    setEditingId(product.id);
+   170→    setEditData({
+   171→      priceMin: product.priceMin,
+   172→      priceMax: product.priceMax,
+   173→      commissionFixed: product.commissionFixed,
+   174→      commissionRate: product.commissionRate,
+   175→      description: product.description,
+   176→    });
+   177→  };
+   178→
+   179→  const cancelEdit = () => {
+   180→    setEditingId(null);
+   181→    setEditData(null);
+   182→  };
+   183→
+   184→  const saveEdit = async (productId: string) => {
+   185→    if (!editData) return;
+   186→    try {
+   187→      await fetchWithAuth('/api/products', {
+   188→        method: 'PUT',
+   189→        body: JSON.stringify({ id: productId, ...editData }),
+   190→      });
+   191→      // Refresh sub-products
+   192→      const childrenRes = await fetchWithAuth(`/api/products?limit=100&parentId=${selectedProductId}`);
+   193→      const childrenData = childrenRes.data !== undefined ? childrenRes.data : childrenRes;
+   194→      setSubProducts(Array.isArray(childrenData) ? childrenData : []);
+   195→      setEditingId(null);
+   196→      setEditData(null);
+   197→    } catch (err) {
+   198→      console.error('Failed to update product:', err);
+   199→    }
+   200→  };
+   201→
+   202→  if (loading) {
+   203→    return (
+   204→      <div className="flex items-center justify-center py-20">
+   205→        <div className="h-8 w-8 animate-spin rounded-full border-4 border-amber-200 border-t-amber-600" />
+   206→      </div>
+   207→    );
+   208→  }
+   209→
+   210→  if (!parentProduct) {
+   211→    return (
+   212→      <div className="space-y-4">
+   213→        <Button variant="ghost" onClick={handleBack}>
+   214→          <ArrowLeft className="mr-2 h-4 w-4" /> 返回產品管理
+   215→        </Button>
+   216→        <p className="text-muted-foreground">找不到產品資料</p>
+   217→      </div>
+   218→    );
+   219→  }
+   220→
+   221→  return (
+   222→    <div className="space-y-6">
+   223→      {/* Header with back button */}
+   224→      <div className="flex items-center gap-4">
+   225→        <Button variant="ghost" onClick={handleBack} className="gap-2">
+   226→          <ArrowLeft className="h-4 w-4" />
+   227→          返回產品管理
+   228→        </Button>
+   229→      </div>
+   230→
+   231→      {/* Parent product info banner */}
+   232→      <Card className={cn(
+   233→        'border-l-4',
+   234→        CATEGORY_ACCENT[parentProduct.category] || 'border-l-gray-400',
+   235→      )}>
+   236→        <CardContent className="py-5">
+   237→          <div className="flex items-center gap-4">
+   238→            <span className="text-4xl">{parentProduct.emoji}</span>
+   239→            <div className="flex-1">
+   240→              <h1 className="text-2xl font-bold">{parentProduct.name}</h1>
+   241→              <p className="text-muted-foreground text-sm">{parentProduct.nameEn}</p>
+   242→              <p className="text-sm mt-1">{parentProduct.description}</p>
+   243→            </div>
+   244→            <div className="text-right">
+   245→              <Badge variant="outline" className={cn('text-xs', CATEGORY_COLORS[parentProduct.category])}>
+   246→                {CATEGORY_LABELS[parentProduct.category]}
+   247→              </Badge>
+   248→              <div className="mt-2 text-sm font-medium">
+   249→                {subProducts.length} 項子產品
+   250→              </div>
+   251→            </div>
+   252→          </div>
+   253→        </CardContent>
+   254→      </Card>
+   255→
+   256→      {/* Sub-products grid */}
+   257→      <div>
+   258→        <h2 className="text-lg font-semibold mb-4">子產品列表</h2>
+   259→        {parentProduct.category === 'legal' ? (
+   260→          // Group by legal sub-categories with section headers
+   261→          (() => {
+   262→            const grouped = subProducts.reduce<Record<string, Product[]>>((acc, p) => {
+   263→              const cat = p.category || 'legal';
+   264→              if (!acc[cat]) acc[cat] = [];
+   265→              acc[cat].push(p);
+   266→              return acc;
+   267→            }, {});
+   268→            const orderedKeys = Object.keys(grouped).sort((a, b) => {
+   269→              const ia = LEGAL_CATEGORY_ORDER.indexOf(a);
+   270→              const ib = LEGAL_CATEGORY_ORDER.indexOf(b);
+   271→              if (ia !== -1 && ib !== -1) return ia - ib;
+   272→              if (ia !== -1) return -1;
+   273→              if (ib !== -1) return 1;
+   274→              return a.localeCompare(b);
+   275→            });
+   276→            return orderedKeys.map((catKey) => (
+   277→              <div key={catKey} className="mb-8">
+   278→                <div className="flex items-center gap-3 mb-3">
+   279→                  <div className={cn('h-1 w-6 rounded-full', {
+   280→                    'bg-red-500': catKey === 'legal-hk-divorce',
+   281→                    'bg-orange-500': catKey === 'legal-cn-divorce',
+   282→                    'bg-yellow-500': catKey === 'legal-cn-options',
+   283→                    'bg-pink-500': catKey === 'legal-extra',
+   284→                    'bg-fuchsia-500': catKey === 'legal-extract',
+   285→                    'bg-violet-500': catKey === 'legal-represent',
+   286→                    'bg-rose-500': catKey === 'legal-criminal',
+   287→                    'bg-gray-500': !LEGAL_CATEGORY_ORDER.includes(catKey),
+   288→                  })} />
+   289→                  <h3 className="text-base font-semibold text-foreground">
+   290→                    {CATEGORY_LABELS[catKey] || catKey}
+   291→                  </h3>
+   292→                  <Badge variant="outline" className={cn('text-[10px]', CATEGORY_COLORS[catKey])}>
+   293→                    {grouped[catKey].length} 項
+   294→                  </Badge>
+   295→                </div>
+   296→                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+   297→                  {grouped[catKey].map((product) => {
+   298→                    const isEditing = editingId === product.id;
+   299→                    return (
+   300→                      <Card
+   301→                        key={product.id}
+   302→                        className={cn(
+   303→                          'transition-all border-l-4',
+   304→                          CATEGORY_ACCENT[product.category] || 'border-l-gray-400',
+   305→                          isEditing ? 'ring-2 ring-amber-400 shadow-lg' : 'hover:shadow-md',
+   306→                        )}
+   307→                      >
+   308→                        <CardHeader className="pb-3">
+   309→                          <div className="flex items-start justify-between">
+   310→                            <div className="flex items-center gap-2">
+   311→                              <span className="text-2xl">{product.emoji}</span>
+   312→                              <div>
+   313→                                <CardTitle className="text-base">{product.name}</CardTitle>
+   314→                                <p className="text-xs text-muted-foreground">{product.nameEn}</p>
+   315→                              </div>
+   316→                            </div>
+   317→                          </div>
+   318→                        </CardHeader>
+   319→                        <CardContent className="space-y-3">
+   320→                          {isEditing ? (
+   321→                            <>
+   322→                              <div>
+   323→                                <label className="text-xs text-muted-foreground">描述</label>
+   324→                                <Textarea
+   325→                                  value={editData?.description || ''}
+   326→                                  onChange={(e) => setEditData(prev => prev ? { ...prev, description: e.target.value } : null)}
+   327→                                  rows={2}
+   328→                                  className="mt-1 text-xs"
+   329→                                />
+   330→                              </div>
+   331→                              <div className="grid grid-cols-2 gap-3">
+   332→                                <div>
+   333→                                  <label className="text-xs text-muted-foreground">最低價格</label>
+   334→                                  <Input
+   335→                                    type="number"
+   336→                                    value={editData?.priceMin || 0}
+   337→                                    onChange={(e) => setEditData(prev => prev ? { ...prev, priceMin: parseFloat(e.target.value) || 0 } : null)}
+   338→                                    className="mt-1 text-xs"
+   339→                                  />
+   340→                                </div>
+   341→                                <div>
+   342→                                  <label className="text-xs text-muted-foreground">最高價格</label>
+   343→                                  <Input
+   344→                                    type="number"
+   345→                                    value={editData?.priceMax || 0}
+   346→                                    onChange={(e) => setEditData(prev => prev ? { ...prev, priceMax: parseFloat(e.target.value) || 0 } : null)}
+   347→                                    className="mt-1 text-xs"
+   348→                                  />
+   349→                                </div>
+   350→                              </div>
+   351→                              <div className="grid grid-cols-2 gap-3">
+   352→                                <div>
+   353→                                  <label className="text-xs text-muted-foreground">Director 佣金 (HKD)</label>
+   354→                                  <Input
+   355→                                    type="number"
+   356→                                    value={editData?.commissionFixed || 0}
+   357→                                    onChange={(e) => setEditData(prev => prev ? { ...prev, commissionFixed: parseFloat(e.target.value) || 0 } : null)}
+   358→                                    className="mt-1 text-xs"
+   359→                                  />
+   360→                                </div>
+   361→                                <div>
+   362→                                  <label className="text-xs text-muted-foreground">佣金比例 %</label>
+   363→                                  <Input
+   364→                                    type="number"
+   365→                                    value={editData?.commissionRate || 0}
+   366→                                    onChange={(e) => setEditData(prev => prev ? { ...prev, commissionRate: parseFloat(e.target.value) || 0 } : null)}
+   367→                                    className="mt-1 text-xs"
+   368→                                  />
+   369→                                </div>
+   370→                              </div>
+   371→                              <div className="flex gap-2 pt-1">
+   372→                                <Button
+   373→                                  size="sm"
+   374→                                  className="flex-1 bg-amber-600 hover:bg-amber-700"
+   375→                                  onClick={(e) => { e.stopPropagation(); saveEdit(product.id); }}
+   376→                                >
+   377→                                  <Save className="mr-1 h-3.5 w-3.5" />
+   378→                                  儲存
+   379→                                </Button>
+   380→                                <Button
+   381→                                  size="sm"
+   382→                                  variant="outline"
+   383→                                  className="flex-1"
+   384→                                  onClick={(e) => { e.stopPropagation(); cancelEdit(); }}
+   385→                                >
+   386→                                  <X className="mr-1 h-3.5 w-3.5" />
+   387→                                  取消
+   388→                                </Button>
+   389→                              </div>
+   390→                            </>
+   391→                          ) : (
+   392→                            <>
+   393→                              <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
+   394→                                {product.description}
+   395→                              </p>
+   396→                              <div className="space-y-1 text-xs">
+   397→                                <div className="flex justify-between">
+   398→                                  <span className="text-muted-foreground">價格</span>
+   399→                                  <span className="font-medium">
+   400→                                    {formatPrice(product.priceMin, product.currency)}
+   401→                                    {product.priceMin !== product.priceMax && (
+   402→                                      <> - {formatPrice(product.priceMax, product.currency)}</>
+   403→                                    )}
+   404→                                  </span>
+   405→                                </div>
+   406→                                {product.commissionFixed > 0 ? (
+   407→                                  <div className="flex justify-between">
+   408→                                    <span className="text-muted-foreground">Director 佣金</span>
+   409→                                    <span className="font-medium text-green-600">
+   410→                                      HK${product.commissionFixed.toLocaleString()}
+   411→                                    </span>
+   412→                                  </div>
+   413→                                ) : product.commissionRate > 0 ? (
+   414→                                  <div className="flex justify-between">
+   415→                                    <span className="text-muted-foreground">Director 佣金</span>
+   416→                                    <span className="font-medium text-amber-600">
+   417→                                      {product.commissionRate}%
+   418→                                    </span>
+   419→                                  </div>
+   420→                                ) : product.commissionNegotiable ? (
+   421→                                  <div className="flex justify-between">
+   422→                                    <span className="text-muted-foreground">Director 佣金</span>
+   423→                                    <span className="font-medium text-muted-foreground">
+   424→                                      另議
+   425→                                    </span>
+   426→                                  </div>
+   427→                                ) : null}
+   428→                              </div>
+   429→                              <div className="flex items-center justify-between pt-1">
+   430→                                <Badge variant={product.status === 'active' ? 'default' : 'secondary'}>
+   431→                                  {product.status === 'active' ? '營運中' : '已停用'}
+   432→                                </Badge>
+   433→                                <div className="flex gap-1">
+   434→                                  {product.attachmentUrl && (
+   435→                                    <Button
+   436→                                      variant="ghost"
+   437→                                      size="sm"
+   438→                                      className="text-xs text-green-600 hover:text-green-700 hover:bg-green-50"
+   439→                                      onClick={(e) => { e.stopPropagation(); window.open(product.attachmentUrl!, '_blank'); }}
+   440→                                    >
+   441→                                      <FileDown className="mr-1 h-3.5 w-3.5" />
+   442→                                      PDF
+   443→                                    </Button>
+   444→                                  )}
+   445→                                  {isAdmin && (
+   446→                                    <Button
+   447→                                      variant="ghost"
+   448→                                      size="sm"
+   449→                                      className="text-xs text-muted-foreground hover:text-amber-600"
+   450→                                      onClick={(e) => { e.stopPropagation(); startEdit(product); }}
+   451→                                    >
+   452→                                      編輯
+   453→                                    </Button>
+   454→                                  )}
+   455→                                  <Button
+   456→                                    variant="ghost"
+   457→                                    size="sm"
+   458→                                    className="text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+   459→                                    onClick={(e) => { e.stopPropagation(); handleNewOrder(product); }}
+   460→                                  >
+   461→                                    <ShoppingCart className="mr-1 h-3.5 w-3.5" />
+   462→                                    新增訂單
+   463→                                  </Button>
+   464→                                  <Button
+   465→                                    variant="ghost"
+   466→                                    size="sm"
+   467→                                    className="text-xs text-muted-foreground hover:text-blue-600"
+   468→                                    onClick={(e) => { e.stopPropagation(); handleSubProductClick(product); }}
+   469→                                  >
+   470→                                    詳情
+   471→                                    <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+   472→                                  </Button>
+   473→                                </div>
+   474→                              </div>
+   475→                            </>
+   476→                          )}
+   477→                        </CardContent>
+   478→                      </Card>
+   479→                    );
+   480→                  })}
+   481→                </div>
+   482→              </div>
+   483→            ));
+   484→          })()
+   485→        ) : (
+   486→          // Default flat grid for non-legal products
+   487→          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+   488→            {subProducts.map((product) => {
+   489→              const isEditing = editingId === product.id;
+   490→              return (
+   491→                <Card
+   492→                  key={product.id}
+   493→                  className={cn(
+   494→                    'transition-all border-l-4',
+   495→                    CATEGORY_ACCENT[product.category] || 'border-l-gray-400',
+   496→                    isEditing ? 'ring-2 ring-amber-400 shadow-lg' : 'hover:shadow-md',
+   497→                  )}
+   498→                >
+   499→                  <CardHeader className="pb-3">
+   500→                    <div className="flex items-start justify-between">
+   501→                      <div className="flex items-center gap-2">
+   502→                        <span className="text-2xl">{product.emoji}</span>
+   503→                        <div>
+   504→                          <CardTitle className="text-base">{product.name}</CardTitle>
+   505→                          <p className="text-xs text-muted-foreground">{product.nameEn}</p>
+   506→                        </div>
+   507→                      </div>
+   508→                      <Badge
+   509→                        variant="outline"
+   510→                        className={cn('text-[10px]', CATEGORY_COLORS[product.category])}
+   511→                      >
+   512→                        {CATEGORY_LABELS[product.category]}
+   513→                      </Badge>
+   514→                    </div>
+   515→                  </CardHeader>
+   516→                  <CardContent className="space-y-3">
+   517→                    {isEditing ? (
+   518→                      <>
+   519→                        <div>
+   520→                          <label className="text-xs text-muted-foreground">描述</label>
+   521→                          <Textarea
+   522→                            value={editData?.description || ''}
+   523→                            onChange={(e) => setEditData(prev => prev ? { ...prev, description: e.target.value } : null)}
+   524→                            rows={2}
+   525→                            className="mt-1 text-xs"
+   526→                          />
+   527→                        </div>
+   528→                        <div className="grid grid-cols-2 gap-3">
+   529→                          <div>
+   530→                            <label className="text-xs text-muted-foreground">最低價格</label>
+   531→                            <Input
+   532→                              type="number"
+   533→                              value={editData?.priceMin || 0}
+   534→                              onChange={(e) => setEditData(prev => prev ? { ...prev, priceMin: parseFloat(e.target.value) || 0 } : null)}
+   535→                              className="mt-1 text-xs"
+   536→                            />
+   537→                          </div>
+   538→                          <div>
+   539→                            <label className="text-xs text-muted-foreground">最高價格</label>
+   540→                            <Input
+   541→                              type="number"
+   542→                              value={editData?.priceMax || 0}
+   543→                              onChange={(e) => setEditData(prev => prev ? { ...prev, priceMax: parseFloat(e.target.value) || 0 } : null)}
+   544→                              className="mt-1 text-xs"
+   545→                            />
+   546→                          </div>
+   547→                        </div>
+   548→                        <div className="grid grid-cols-2 gap-3">
+   549→                          <div>
+   550→                            <label className="text-xs text-muted-foreground">Director 佣金 (HKD)</label>
+   551→                            <Input
+   552→                              type="number"
+   553→                              value={editData?.commissionFixed || 0}
+   554→                              onChange={(e) => setEditData(prev => prev ? { ...prev, commissionFixed: parseFloat(e.target.value) || 0 } : null)}
+   555→                              className="mt-1 text-xs"
+   556→                            />
+   557→                          </div>
+   558→                          <div>
+   559→                            <label className="text-xs text-muted-foreground">佣金比例 %</label>
+   560→                            <Input
+   561→                              type="number"
+   562→                              value={editData?.commissionRate || 0}
+   563→                              onChange={(e) => setEditData(prev => prev ? { ...prev, commissionRate: parseFloat(e.target.value) || 0 } : null)}
+   564→                              className="mt-1 text-xs"
+   565→                            />
+   566→                          </div>
+   567→                        </div>
+   568→                        <div className="flex gap-2 pt-1">
+   569→                          <Button
+   570→                            size="sm"
+   571→                            className="flex-1 bg-amber-600 hover:bg-amber-700"
+   572→                            onClick={(e) => { e.stopPropagation(); saveEdit(product.id); }}
+   573→                          >
+   574→                            <Save className="mr-1 h-3.5 w-3.5" />
+   575→                            儲存
+   576→                          </Button>
+   577→                          <Button
+   578→                            size="sm"
+   579→                            variant="outline"
+   580→                            className="flex-1"
+   581→                            onClick={(e) => { e.stopPropagation(); cancelEdit(); }}
+   582→                          >
+   583→                            <X className="mr-1 h-3.5 w-3.5" />
+   584→                            取消
+   585→                          </Button>
+   586→                        </div>
+   587→                      </>
+   588→                    ) : (
+   589→                      <>
+   590→                        <p className="line-clamp-2 text-xs text-muted-foreground leading-relaxed">
+   591→                          {product.description}
+   592→                        </p>
+   593→                        <div className="space-y-1 text-xs">
+   594→                          <div className="flex justify-between">
+   595→                            <span className="text-muted-foreground">價格</span>
+   596→                            <span className="font-medium">
+   597→                              {formatPrice(product.priceMin, product.currency)}
+   598→                              {product.priceMin !== product.priceMax && (
+   599→                                <> - {formatPrice(product.priceMax, product.currency)}</>
+   600→                              )}
+   601→                            </span>
+   602→                          </div>
+   603→                          {product.commissionFixed > 0 ? (
+   604→                            <div className="flex justify-between">
+   605→                              <span className="text-muted-foreground">Director 佣金</span>
+   606→                              <span className="font-medium text-green-600">
+   607→                                HK${product.commissionFixed.toLocaleString()}
+   608→                              </span>
+   609→                            </div>
+   610→                          ) : product.commissionRate > 0 ? (
+   611→                            <div className="flex justify-between">
+   612→                              <span className="text-muted-foreground">Director 佣金</span>
+   613→                              <span className="font-medium text-amber-600">
+   614→                                {product.commissionRate}%
+   615→                              </span>
+   616→                            </div>
+   617→                          ) : product.commissionNegotiable ? (
+   618→                            <div className="flex justify-between">
+   619→                              <span className="text-muted-foreground">Director 佣金</span>
+   620→                              <span className="font-medium text-muted-foreground">
+   621→                                另議
+   622→                              </span>
+   623→                            </div>
+   624→                          ) : null}
+   625→                        </div>
+   626→                        <div className="flex items-center justify-between pt-1">
+   627→                          <Badge variant={product.status === 'active' ? 'default' : 'secondary'}>
+   628→                            {product.status === 'active' ? '營運中' : '已停用'}
+   629→                          </Badge>
+   630→                          <div className="flex gap-1">
+   631→                            {product.attachmentUrl && (
+   632→                              <Button
+   633→                                variant="ghost"
+   634→                                size="sm"
+   635→                                className="text-xs text-green-600 hover:text-green-700 hover:bg-green-50"
+   636→                                onClick={(e) => { e.stopPropagation(); window.open(product.attachmentUrl!, '_blank'); }}
+   637→                              >
+   638→                                <FileDown className="mr-1 h-3.5 w-3.5" />
+   639→                                PDF
+   640→                              </Button>
+   641→                            )}
+   642→                            {isAdmin && (
+   643→                              <Button
+   644→                                variant="ghost"
+   645→                                size="sm"
+   646→                                className="text-xs text-muted-foreground hover:text-amber-600"
+   647→                                onClick={(e) => { e.stopPropagation(); startEdit(product); }}
+   648→                              >
+   649→                                編輯
+   650→                              </Button>
+   651→                            )}
+   652→                            <Button
+   653→                              variant="ghost"
+   654→                              size="sm"
+   655→                              className="text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+   656→                              onClick={(e) => { e.stopPropagation(); handleNewOrder(product); }}
+   657→                            >
+   658→                              <ShoppingCart className="mr-1 h-3.5 w-3.5" />
+   659→                              新增訂單
+   660→                            </Button>
+   661→                            <Button
+   662→                              variant="ghost"
+   663→                              size="sm"
+   664→                              className="text-xs text-muted-foreground hover:text-blue-600"
+   665→                              onClick={(e) => { e.stopPropagation(); handleSubProductClick(product); }}
+   666→                            >
+   667→                              詳情
+   668→                              <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+   669→                            </Button>
+   670→                          </div>
+   671→                        </div>
+   672→                      </>
+   673→                    )}
+   674→                  </CardContent>
+   675→                </Card>
+   676→              );
+   677→            })}
+   678→          </div>
+   679→        )}
+   680→      </div>
+   681→
+   682→      {subProducts.length === 0 && !loading && (
+   683→        <div className="text-center py-12 text-muted-foreground">
+   684→          此產品暫無子產品
+   685→        </div>
+   686→      )}
+   687→    </div>
+   688→  );
+   689→}
+   690→
