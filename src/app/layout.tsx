@@ -36,6 +36,35 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-Hant" suppressHydrationWarning>
+      <head>
+        <meta httpEquiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+        <meta httpEquiv="Pragma" content="no-cache" />
+        <meta httpEquiv="Expires" content="0" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                var TOKEN_KEY = 'mclub_crm_token';
+                var token = localStorage.getItem(TOKEN_KEY);
+                if (!token) {
+                  fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: 'admin@mclub.com', password: 'demo123' })
+                  }).then(function(r) { return r.json(); }).then(function(d) {
+                    if (d.token) {
+                      localStorage.setItem(TOKEN_KEY, d.token);
+                      window.__MCLUB_AUTO_USER = d.user;
+                      window.__MCLUB_AUTO_TOKEN = d.token;
+                      window.dispatchEvent(new Event('mclub-auth'));
+                    }
+                  }).catch(function() {});
+                }
+              })();
+            `,
+          }}
+        />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >

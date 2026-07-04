@@ -119,10 +119,28 @@ export default function Home() {
 
   // Hydrate on mount (client-only)
   useEffect(() => {
-    hydrate();
+    // Check if layout inline script already logged in
+    const w = window as unknown as { __MCLUB_AUTO_USER?: { id: string; email: string; name: string; role: string }; __MCLUB_AUTO_TOKEN?: string };
+    if (w.__MCLUB_AUTO_USER && w.__MCLUB_AUTO_TOKEN) {
+      setUser(w.__MCLUB_AUTO_USER);
+    } else {
+      hydrate();
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
-  }, [hydrate]);
+  }, [hydrate, setUser]);
+
+  // Listen for layout inline script auth event
+  useEffect(() => {
+    const handler = () => {
+      const w = window as unknown as { __MCLUB_AUTO_USER?: { id: string; email: string; name: string; role: string }; __MCLUB_AUTO_TOKEN?: string };
+      if (w.__MCLUB_AUTO_USER) {
+        setUser(w.__MCLUB_AUTO_USER);
+      }
+    };
+    window.addEventListener('mclub-auth', handler);
+    return () => window.removeEventListener('mclub-auth', handler);
+  }, [setUser]);
 
   // Auto-login fallback: if no user after mount, try direct API login
   useEffect(() => {
