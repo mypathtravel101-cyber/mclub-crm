@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAppStore, type Page } from '@/store/app';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -45,6 +46,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export function Sidebar() {
+  const router = useRouter();
   const { currentPage, setCurrentPage, user, setUser, sidebarOpen, setSidebarOpen, unreadNoticeCount, setUnreadNoticeCount } =
     useAppStore();
 
@@ -221,7 +223,7 @@ export function Sidebar() {
                   className="h-8 w-8"
                   aria-label="登出"
                   title="登出"
-                  onClick={() => setUser(null)}
+                  onClick={() => { setUser(null); router.push('/login'); }}
                 >
                   <LogOut className="h-4 w-4" />
                 </Button>
@@ -233,7 +235,7 @@ export function Sidebar() {
                 className="w-full"
                 aria-label="登出"
                 title="登出"
-                onClick={() => setUser(null)}
+                onClick={() => { setUser(null); router.push('/login'); }}
               >
                 <LogOut className="h-4 w-4" />
               </Button>

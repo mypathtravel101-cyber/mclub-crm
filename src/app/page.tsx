@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/store/app';
 import { Sidebar } from '@/components/crm/Sidebar';
 import { DashboardPage } from '@/components/crm/DashboardPage';
@@ -112,9 +114,35 @@ function PageContent() {
 }
 
 export default function Home() {
-  const { user } = useAppStore();
+  const router = useRouter();
+  const { user, hydrate } = useAppStore();
 
-  // Always show the app directly — auth is handled transparently by fetchWithAuth
+  // On mount, try to hydrate from stored token
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (user === null) {
+      // Only redirect after initial hydrate attempt (check if token exists)
+      const token = typeof window !== 'undefined' ? localStorage.getItem('mclub_crm_token') : null;
+      if (!token) {
+        router.replace('/login');
+      }
+      // If token exists but hydrate hasn't resolved yet, wait
+    }
+  }, [user, router]);
+
+  // Don't render CRM until we have a user
+  if (!user) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <div className="text-muted-foreground">載入中...</div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen bg-background">
       <Sidebar />

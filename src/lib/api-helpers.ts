@@ -2,7 +2,6 @@ import { useAppStore } from '@/store/app';
 
 const TOKEN_KEY = 'mclub_crm_token';
 const COOKIE_KEY = 'mclub_token';
-let tokenPromise: Promise<string | null> | null = null;
 
 function getCookie(name: string): string | null {
   if (typeof document === 'undefined') return null;
@@ -26,40 +25,8 @@ export function removeToken(): void {
   localStorage.removeItem(TOKEN_KEY);
 }
 
-/**
- * Ensure we have a valid token. Checks localStorage first, then cookie,
- * then tries to get one from the auto-token endpoint.
- */
-async function ensureToken(): Promise<string | null> {
-  const existing = getToken();
-  if (existing) return existing;
-
-  // Prevent concurrent login requests
-  if (tokenPromise) return tokenPromise;
-
-  tokenPromise = (async () => {
-    try {
-      // Try the auto-token GET endpoint
-      const res = await fetch('/api/auth/auto-token');
-      const data = await res.json();
-      if (data.token) {
-        setToken(data.token);
-        return data.token;
-      }
-      return null;
-    } catch {
-      return null;
-    } finally {
-      tokenPromise = null;
-    }
-  })();
-
-  return tokenPromise;
-}
-
 export async function fetchWithAuth<T = unknown>(url: string, options?: RequestInit): Promise<T> {
-  // Ensure we have a token before making the request
-  const token = await ensureToken();
+  const token = getToken();
 
   const isFormData = options?.body instanceof FormData;
   const headers: Record<string, string> = {
@@ -67,42 +34,23 @@ export async function fetchWithAuth<T = unknown>(url: string, options?: RequestI
     ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
     ...(options?.headers as Record<string, string> || {}),
   };
-  return fetch(url, {
+  const res = await fetch(url, {
     ...options,
     headers,
-  }).then(async (res) => {
-    if (res.status === 401) {
-      // Token expired — try to get a new token
-      const newToken = await (async () => {
-        removeToken();
-        try {
-          const tokenRes = await fetch('/api/auth/auto-token');
-          const tokenData = await tokenRes.json();
-          if (tokenData.token) {
-            setToken(tokenData.token);
-            return tokenData.token;
-          }
-        } catch {}
-        return null;
-      })();
-
-      if (newToken) {
-        // Retry the original request with new token
-        const retryHeaders: Record<string, string> = {
-          Authorization: `Bearer ${newToken}`,
-          ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
-          ...(options?.headers as Record<string, string> || {}),
-        };
-        const retryRes = await fetch(url, { ...options, headers: retryHeaders });
-        const data = await retryRes.json();
-        if (!retryRes.ok) throw new Error(data.error || '操作失敗');
-        return data as T;
-      }
-
-      throw new Error('操作失敗');
-    }
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || '操作失敗');
-    return data as T;
   });
+
+  if (res.status === 401) {
+    // Token expired or invalid — redirect to login
+    removeToken();
+    if (typeof window !== 'undefined') {
+      const store = (await import('@/store/app')).useAppStore.getState();
+      store.setUser(null);
+      window.location.href = '/login';
+    }
+    throw new Error('登入已過期，請重新登入');
+  }
+
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || '操作失敗');
+  return data as T;
 }

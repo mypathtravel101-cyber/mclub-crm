@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -9,6 +10,7 @@ import { setToken, getToken } from '@/lib/api-helpers';
 import { Shield, UserPlus, LogIn } from 'lucide-react';
 
 export function LoginPage() {
+  const router = useRouter();
   const { setUser, hydrate, user } = useAppStore();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
@@ -27,6 +29,13 @@ export function LoginPage() {
       hydrate();
     }
   }, [hydrate]);
+
+  // Redirect to CRM if already logged in
+  useEffect(() => {
+    if (user) {
+      router.replace('/');
+    }
+  }, [user, router]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,6 +57,7 @@ export function LoginPage() {
           name: u.name,
           role: u.role,
         });
+        router.push('/');
       } else {
         setError(data.error || `登入失敗 (HTTP ${res.status})`);
       }
@@ -81,6 +91,7 @@ export function LoginPage() {
           role: u.role,
         });
         setSuccess('註冊成功！正在登入...');
+        router.push('/');
       } else {
         setError(data.error || '註冊失敗');
       }

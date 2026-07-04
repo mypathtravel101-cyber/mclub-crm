@@ -40,20 +40,6 @@ export default function RootLayout({
         <meta httpEquiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
         <meta httpEquiv="Pragma" content="no-cache" />
         <meta httpEquiv="Expires" content="0" />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function() {
-                var TOKEN_KEY = 'mclub_crm_token';
-                if (!localStorage.getItem(TOKEN_KEY)) {
-                  fetch('/api/auth/auto-token').then(function(r){return r.json()}).then(function(d){
-                    if(d.token) localStorage.setItem(TOKEN_KEY, d.token);
-                  }).catch(function(){});
-                }
-              })();
-            `,
-          }}
-        />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
