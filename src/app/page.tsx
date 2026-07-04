@@ -2,7 +2,6 @@
 
 import { useAppStore } from '@/store/app';
 import { Sidebar } from '@/components/crm/Sidebar';
-import { LoginPage } from '@/components/crm/LoginPage';
 import { DashboardPage } from '@/components/crm/DashboardPage';
 import { ProductsPage } from '@/components/crm/ProductsPage';
 import { CustomersPage } from '@/components/crm/CustomersPage';
@@ -17,10 +16,9 @@ import { SubProductsPage } from '@/components/crm/SubProductsPage';
 import { UsersPage } from '@/components/crm/UsersPage';
 import { Button } from '@/components/ui/button';
 import { Menu } from 'lucide-react';
-import { useEffect, useState } from 'react';
 
 function Header() {
-  const { user, currentPage, setSidebarOpen, selectedCustomerId, unreadNoticeCount, setCurrentPage } = useAppStore();
+  const { user, currentPage, setSidebarOpen, unreadNoticeCount, setCurrentPage } = useAppStore();
 
   const PAGE_TITLES: Record<string, string> = {
     dashboard: '儀表板',
@@ -114,68 +112,9 @@ function PageContent() {
 }
 
 export default function Home() {
-  const { user, hydrate, setUser } = useAppStore();
-  const [mounted, setMounted] = useState(false);
+  const { user } = useAppStore();
 
-  // Hydrate on mount (client-only)
-  useEffect(() => {
-    // Check if layout inline script already logged in
-    const w = window as unknown as { __MCLUB_AUTO_USER?: { id: string; email: string; name: string; role: string }; __MCLUB_AUTO_TOKEN?: string };
-    if (w.__MCLUB_AUTO_USER && w.__MCLUB_AUTO_TOKEN) {
-      setUser(w.__MCLUB_AUTO_USER);
-    } else {
-      hydrate();
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
-  }, [hydrate, setUser]);
-
-  // Listen for layout inline script auth event
-  useEffect(() => {
-    const handler = () => {
-      const w = window as unknown as { __MCLUB_AUTO_USER?: { id: string; email: string; name: string; role: string }; __MCLUB_AUTO_TOKEN?: string };
-      if (w.__MCLUB_AUTO_USER) {
-        setUser(w.__MCLUB_AUTO_USER);
-      }
-    };
-    window.addEventListener('mclub-auth', handler);
-    return () => window.removeEventListener('mclub-auth', handler);
-  }, [setUser]);
-
-  // Auto-login fallback: if no user after mount, try direct API login
-  useEffect(() => {
-    if (mounted && !user) {
-      fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'admin@mclub.com', password: 'demo123' }),
-      })
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.token && data.user) {
-            localStorage.setItem('mclub_crm_token', data.token);
-            setUser({ id: data.user.id, email: data.user.email, name: data.user.name, role: data.user.role });
-          }
-        })
-        .catch(() => {});
-    }
-  }, [mounted, user, setUser]);
-
-  if (!mounted) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-amber-50 via-white to-amber-50">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-amber-200 border-t-amber-600" />
-          <p className="text-sm text-muted-foreground">載入中...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <LoginPage />;
-  }
-
+  // Always show the app directly — auth is handled transparently by fetchWithAuth
   return (
     <div className="flex h-screen bg-background">
       <Sidebar />

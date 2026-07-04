@@ -49,7 +49,12 @@ export const useAppStore = create<AppState>((set) => ({
   setSelectedProductId: (id) => set({ selectedProductId: id }),
   preselectedProductId: null,
   setPreselectedProductId: (id) => set({ preselectedProductId: id }),
-  user: null,
+  user: {
+    id: 'default-admin',
+    email: 'admin@mclub.com',
+    name: 'MCLUB Admin',
+    role: 'admin',
+  } as User | null,
   sidebarOpen: true,
   setSidebarOpen: (open) => set({ sidebarOpen: open }),
   unreadNoticeCount: 0,
