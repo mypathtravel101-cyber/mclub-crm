@@ -105,23 +105,42 @@ export function ProductsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [newProduct, setNewProduct] = useState({ ...emptyNewProduct });
 
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadProducts = () => {
+    setLoading(true);
+    setError(null);
+    fetchWithAuth('/api/products?limit=100&parentId=null').then((res) => {
+      const data = res.data !== undefined ? res.data : res;
+      setProducts(Array.isArray(data) ? data : []);
+      setLoading(false);
+    }).catch((e: Error) => {
+      setError(e.message || '載入產品失敗');
+      setLoading(false);
+    });
+  };
+
   useEffect(() => {
     let cancelled = false;
-    // Only fetch parent products (parentId=null)
+    setLoading(true);
     fetchWithAuth('/api/products?limit=100&parentId=null').then((res) => {
       if (!cancelled) {
         const data = res.data !== undefined ? res.data : res;
         setProducts(Array.isArray(data) ? data : []);
+        setLoading(false);
+      }
+    }).catch((e: Error) => {
+      if (!cancelled) {
+        setError(e.message || '載入產品失敗');
+        setLoading(false);
       }
     });
     return () => { cancelled = true; };
   }, []);
 
   const refreshProducts = () => {
-    fetchWithAuth('/api/products?limit=100&parentId=null').then((res) => {
-      const data = res.data !== undefined ? res.data : res;
-      setProducts(Array.isArray(data) ? data : []);
-    });
+    loadProducts();
   };
 
   const handleCreateProduct = async () => {
@@ -145,6 +164,19 @@ export function ProductsPage() {
       setCurrentPage('product-detail');
     }
   };
+
+  if (loading) {
+    return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{[...Array(4)].map((_, i) => <Card key={i} className="animate-pulse"><CardContent className="p-6"><div className="h-4 w-24 rounded bg-muted" /><div className="mt-3 h-16 rounded bg-muted" /></CardContent></Card>)}</div>;
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 gap-4">
+        <p className="text-destructive">{error}</p>
+        <Button variant="outline" onClick={loadProducts}>重試</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

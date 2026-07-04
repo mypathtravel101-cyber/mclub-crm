@@ -1,11 +1,19 @@
 import { useAppStore } from '@/store/app';
 
 const TOKEN_KEY = 'mclub_crm_token';
+const COOKIE_KEY = 'mclub_token';
 let tokenPromise: Promise<string | null> | null = null;
+
+function getCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+  return match ? match[2] : null;
+}
 
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem(TOKEN_KEY);
+  // First try localStorage, then cookie
+  return localStorage.getItem(TOKEN_KEY) || getCookie(COOKIE_KEY);
 }
 
 export function setToken(token: string): void {
@@ -19,8 +27,8 @@ export function removeToken(): void {
 }
 
 /**
- * Ensure we have a valid token. If not, auto-login as admin.
- * Returns the token string or null.
+ * Ensure we have a valid token. Checks localStorage first, then cookie,
+ * then tries to get one from the auto-token endpoint.
  */
 async function ensureToken(): Promise<string | null> {
   const existing = getToken();
@@ -31,19 +39,11 @@ async function ensureToken(): Promise<string | null> {
 
   tokenPromise = (async () => {
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'admin@mclub.com', password: 'demo123' }),
-      });
+      // Try the auto-token GET endpoint
+      const res = await fetch('/api/auth/auto-token');
       const data = await res.json();
-      if (data.token && data.user) {
+      if (data.token) {
         setToken(data.token);
-        // Also update the store user if not set
-        const store = useAppStore.getState();
-        if (!store.user) {
-          store.setUser({ id: data.user.id, email: data.user.email, name: data.user.name, role: data.user.role });
-        }
         return data.token;
       }
       return null;
@@ -72,28 +72,17 @@ export async function fetchWithAuth<T = unknown>(url: string, options?: RequestI
     headers,
   }).then(async (res) => {
     if (res.status === 401) {
-      // Token expired — try to re-login once
+      // Token expired — try to get a new token
       const newToken = await (async () => {
         removeToken();
-        const store = useAppStore.getState();
-        const savedUser = store.user;
         try {
-          const loginRes = await fetch('/api/auth/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: 'admin@mclub.com', password: 'demo123' }),
-          });
-          const loginData = await loginRes.json();
-          if (loginData.token) {
-            setToken(loginData.token);
-            if (!store.user) {
-              store.setUser({ id: loginData.user.id, email: loginData.user.email, name: loginData.user.name, role: loginData.user.role });
-            }
-            return loginData.token;
+          const tokenRes = await fetch('/api/auth/auto-token');
+          const tokenData = await tokenRes.json();
+          if (tokenData.token) {
+            setToken(tokenData.token);
+            return tokenData.token;
           }
         } catch {}
-        // If re-login fails, restore user so we don't go to login page
-        if (savedUser) store.setUser(savedUser);
         return null;
       })();
 

@@ -1,0 +1,830 @@
+     1→'use client';
+     2→
+     3→import { useEffect, useState } from 'react';
+     4→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+     5→import { Button } from '@/components/ui/button';
+     6→import { Badge } from '@/components/ui/badge';
+     7→import { fetchWithAuth } from '@/lib/api-helpers';
+     8→import { useAppStore } from '@/store/app';
+     9→import {
+    10→  Package,
+    11→  Users,
+    12→  ShoppingCart,
+    13→  DollarSign,
+    14→  TrendingUp,
+    15→  Calendar,
+    16→  ArrowUpRight,
+    17→  Megaphone,
+    18→  Pin,
+    19→  ChevronRight,
+    20→  UserCheck,
+    21→  CheckCircle,
+    22→  Clock,
+    23→  CalendarDays,
+    24→  MapPin,
+    25→} from 'lucide-react';
+    26→import { cn } from '@/lib/utils';
+    27→import {
+    28→  BarChart,
+    29→  Bar,
+    30→  XAxis,
+    31→  YAxis,
+    32→  CartesianGrid,
+    33→  Tooltip,
+    34→  ResponsiveContainer,
+    35→  Legend,
+    36→} from 'recharts';
+    37→
+    38→interface DashboardData {
+    39→  isDirector?: boolean;
+    40→  totalOrders: number;
+    41→  totalCustomers: number;
+    42→  totalProducts?: number;
+    43→  totalEvents?: number;
+    44→  totalRevenue: number;
+    45→  totalCommission: number;
+    46→  pendingCommission: number;
+    47→  paidCommission?: number;
+    48→  approvedCommission?: number;
+    49→  orderStats: { status: string; _count: number }[];
+    50→  recentOrders: {
+    51→    id: string;
+    52→    amount: number;
+    53→    currency: string;
+    54→    status: string;
+    55→    createdAt: string;
+    56→    customer: { name: string };
+    57→    product: { name: string; emoji: string };
+    58→    agent: { name: string };
+    59→  }[];
+    60→  revenueByProduct: {
+    61→    id: string;
+    62→    name: string;
+    63→    emoji: string;
+    64→    revenue: number;
+    65→  }[];
+    66→  weeklyData: { label: string; orders: number; revenue: number }[];
+    67→  monthlyData: { label: string; orders: number; revenue: number }[];
+    68→}
+    69→
+    70→interface NoticeItem {
+    71→  id: string;
+    72→  title: string;
+    73→  content: string;
+    74→  category: string;
+    75→  isPinned: boolean;
+    76→  createdAt: string;
+    77→}
+    78→
+    79→interface UpcomingEvent {
+    80→  id: string;
+    81→  title: string;
+    82→  type: string;
+    83→  date: string;
+    84→  location: string | null;
+    85→  maxAttendees: number;
+    86→  totalAttendees: number;
+    87→}
+    88→
+    89→const CATEGORY_COLORS: Record<string, string> = {
+    90→  announcement: 'bg-blue-100 text-blue-800',
+    91→  urgent: 'bg-red-100 text-red-800',
+    92→  policy: 'bg-amber-100 text-amber-800',
+    93→};
+    94→
+    95→const CATEGORY_LABELS: Record<string, string> = {
+    96→  announcement: '公告',
+    97→  urgent: '緊急',
+    98→  policy: '政策',
+    99→};
+   100→
+   101→const EVENT_TYPE_LABELS: Record<string, string> = {
+   102→  seminar: '研討會',
+   103→  webinar: '網絡研討會',
+   104→  meeting: '會議',
+   105→  training: '培訓',
+   106→};
+   107→
+   108→const EVENT_TYPE_COLORS: Record<string, string> = {
+   109→  seminar: 'bg-blue-100 text-blue-800',
+   110→  webinar: 'bg-purple-100 text-purple-800',
+   111→  meeting: 'bg-green-100 text-green-800',
+   112→  training: 'bg-amber-100 text-amber-800',
+   113→};
+   114→
+   115→function formatCurrency(amount: number, currency: string) {
+   116→  return new Intl.NumberFormat('zh-HK', {
+   117→    style: 'currency',
+   118→    currency: currency || 'HKD',
+   119→    maximumFractionDigits: 0,
+   120→  }).format(amount);
+   121→}
+   122→
+   123→const STATUS_COLORS: Record<string, string> = {
+   124→  prospect: 'bg-slate-100 text-slate-800',
+   125→  following_up: 'bg-cyan-100 text-cyan-800',
+   126→  quoted: 'bg-indigo-100 text-indigo-800',
+   127→  confirmed: 'bg-violet-100 text-violet-800',
+   128→  pending: 'bg-yellow-100 text-yellow-800',
+   129→  processing: 'bg-blue-100 text-blue-800',
+   130→  completed: 'bg-green-100 text-green-800',
+   131→  cancelled: 'bg-red-100 text-red-800',
+   132→};
+   133→
+   134→const STATUS_LABELS: Record<string, string> = {
+   135→  prospect: '潛在客戶',
+   136→  following_up: '跟進中',
+   137→  quoted: '已報價',
+   138→  confirmed: '已確認',
+   139→  pending: '待處理',
+   140→  processing: '處理中',
+   141→  completed: '已完成',
+   142→  cancelled: '已取消',
+   143→};
+   144→
+   145→// Custom tooltip for recharts
+   146→function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number; name: string; color: string }>; label?: string }) {
+   147→  if (!active || !payload || !payload.length) return null;
+   148→  return (
+   149→    <div className="rounded-lg border bg-card px-3 py-2 shadow-md text-sm">
+   150→      <p className="font-medium mb-1">{label}</p>
+   151→      {payload.map((p, i) => (
+   152→        <div key={i} className="flex items-center gap-2">
+   153→          <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} />
+   154→          <span className="text-muted-foreground">{p.name}:</span>
+   155→          <span className="font-medium">
+   156→            {p.name === '總銷售產品累積金額' ? formatCurrency(p.value, 'HKD') : p.value}
+   157→          </span>
+   158→        </div>
+   159→      ))}
+   160→    </div>
+   161→  );
+   162→}
+   163→
+   164→export function DashboardPage() {
+   165→  const { user, setCurrentPage } = useAppStore();
+   166→  const [data, setData] = useState<DashboardData | null>(null);
+   167→  const [recentNotices, setRecentNotices] = useState<NoticeItem[]>([]);
+   168→  const [upcomingEvents, setUpcomingEvents] = useState<UpcomingEvent[]>([]);
+   169→
+   170→  useEffect(() => {
+   171→    let cancelled = false;
+   172→    fetchWithAuth('/api/dashboard').then((d) => {
+   173→      if (!cancelled) setData(d);
+   174→    }).catch(() => {
+   175→      if (!cancelled) setData(null);
+   176→    });
+   177→    // Fetch recent notices (server gets role from JWT)
+   178→    fetchWithAuth('/api/notices?limit=3').then((notices) => {
+   179→      if (!cancelled) setRecentNotices(Array.isArray(notices) ? notices : []);
+   180→    }).catch(() => {
+   181→      if (!cancelled) setRecentNotices([]);
+   182→    });
+   183→    // Fetch upcoming events
+   184→    fetchWithAuth('/api/events?status=upcoming&limit=50').then((res) => {
+   185→      if (!cancelled) {
+   186→        const d = res.data || res;
+   187→        setUpcomingEvents(Array.isArray(d) ? d : []);
+   188→      }
+   189→    }).catch(() => {
+   190→      if (!cancelled) setUpcomingEvents([]);
+   191→    });
+   192→    return () => { cancelled = true; };
+   193→  }, [user?.id]);
+   194→
+   195→  if (!data) {
+   196→    return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[...Array(4)].map((_, i) => <Card key={i} className="animate-pulse"><CardContent className="p-6"><div className="h-4 w-24 rounded bg-muted" /><div className="mt-2 h-8 w-16 rounded bg-muted" /></CardContent></Card>)}</div>;
+   197→  }
+   198→
+   199→  // Prepare chart data with formatted labels
+   200→  const weeklyChartData = (data.weeklyData || []).map(d => ({
+   201→    ...d,
+   202→    總銷售產品累積金額: d.revenue,
+   203→    訂單: d.orders,
+   204→  }));
+   205→
+   206→  const monthlyChartData = (data.monthlyData || []).map(d => ({
+   207→    ...d,
+   208→    總銷售產品累積金額: d.revenue,
+   209→    訂單: d.orders,
+   210→  }));
+   211→
+   212→  // ── Director Dashboard ──
+   213→  if (data.isDirector) {
+   214→    const directorStatCards = [
+   215→      { label: '我的訂單', value: data.totalOrders, icon: <ShoppingCart className="h-4 w-4" />, color: 'text-blue-600 bg-blue-50' },
+   216→      { label: '我的客戶', value: data.totalCustomers, icon: <Users className="h-4 w-4" />, color: 'text-green-600 bg-green-50' },
+   217→      { label: '總銷售產品累積金額', value: formatCurrency(data.totalRevenue, 'HKD'), icon: <TrendingUp className="h-4 w-4" />, color: 'text-emerald-600 bg-emerald-50' },
+   218→      { label: '總佣金', value: formatCurrency(data.totalCommission, 'HKD'), icon: <DollarSign className="h-4 w-4" />, color: 'text-amber-600 bg-amber-50' },
+   219→    ];
+   220→
+   221→    const directorCommissionCards = [
+   222→      { label: '已支付佣金', value: formatCurrency(data.paidCommission || 0, 'HKD'), icon: <CheckCircle className="h-4 w-4" />, color: 'text-green-600 bg-green-50' },
+   223→      { label: '已審批佣金', value: formatCurrency(data.approvedCommission || 0, 'HKD'), icon: <UserCheck className="h-4 w-4" />, color: 'text-blue-600 bg-blue-50' },
+   224→      { label: '待審批佣金', value: formatCurrency(data.pendingCommission, 'HKD'), icon: <Clock className="h-4 w-4" />, color: 'text-orange-600 bg-orange-50' },
+   225→    ];
+   226→
+   227→    return (
+   228→      <div className="space-y-6">
+   229→        <div>
+   230→          <h1 className="text-2xl font-bold">我的儀表板</h1>
+   231→          <p className="text-muted-foreground">{user?.name} 的業務概覽</p>
+   232→        </div>
+   233→
+   234→        {/* Upcoming Events — top of dashboard */}
+   235→        {upcomingEvents.length > 0 && (
+   236→          <Card>
+   237→            <CardHeader className="flex flex-row items-center justify-between">
+   238→              <div className="flex items-center gap-2">
+   239→                <CalendarDays className="h-5 w-5 text-blue-600" />
+   240→                <CardTitle className="text-lg">即將舉辦的活動</CardTitle>
+   241→              </div>
+   242→              <Button
+   243→                variant="ghost"
+   244→                size="sm"
+   245→                className="text-blue-600 hover:text-blue-700"
+   246→                onClick={() => setCurrentPage('events')}
+   247→              >
+   248→                查看全部
+   249→                <ChevronRight className="ml-1 h-4 w-4" />
+   250→              </Button>
+   251→            </CardHeader>
+   252→            <CardContent>
+   253→              <div className="space-y-3">
+   254→                {upcomingEvents.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).map((ev) => (
+   255→                  <div
+   256→                    key={ev.id}
+   257→                    className="flex items-center justify-between rounded-lg border border-l-4 border-l-blue-400 bg-blue-50/50 p-3"
+   258→                  >
+   259→                    <div className="flex items-center gap-3 min-w-0">
+   260→                      <Calendar className="h-4 w-4 text-blue-500 shrink-0" />
+   261→                      <div className="min-w-0">
+   262→                        <p className="text-sm font-medium truncate">{ev.title}</p>
+   263→                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+   264→                          <span>{new Date(ev.date).toLocaleString('zh-HK', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+   265→                          {ev.location && <><MapPin className="h-3 w-3" /> <span>{ev.location}</span></>}
+   266→                        </div>
+   267→                      </div>
+   268→                    </div>
+   269→                    <div className="flex items-center gap-2 shrink-0">
+   270→                      <span className="text-xs text-muted-foreground">{ev.totalAttendees ?? 0}/{ev.maxAttendees} 人</span>
+   271→                      <Badge variant="outline" className={cn('text-[10px]', EVENT_TYPE_COLORS[ev.type])}>
+   272→                        {EVENT_TYPE_LABELS[ev.type]}
+   273→                      </Badge>
+   274→                    </div>
+   275→                  </div>
+   276→                ))}
+   277→              </div>
+   278→            </CardContent>
+   279→          </Card>
+   280→        )}
+   281→
+   282→        {/* Latest Notices section */}
+   283→        <Card>
+   284→          <CardHeader className="flex flex-row items-center justify-between">
+   285→            <div className="flex items-center gap-2">
+   286→              <Megaphone className="h-5 w-5 text-amber-600" />
+   287→              <CardTitle className="text-lg">最新公告</CardTitle>
+   288→            </div>
+   289→            <Button
+   290→              variant="ghost"
+   291→              size="sm"
+   292→              className="text-amber-600 hover:text-amber-700"
+   293→              onClick={() => setCurrentPage('notices')}
+   294→            >
+   295→              查看全部
+   296→              <ChevronRight className="ml-1 h-4 w-4" />
+   297→            </Button>
+   298→          </CardHeader>
+   299→          <CardContent>
+   300→
+   301→            {/* Notices */}
+   302→            {recentNotices.length > 0 ? (
+   303→              <div className="space-y-3">
+   304→                {recentNotices.map((notice) => (
+   305→                  <div
+   306→                    key={notice.id}
+   307→                    className={cn(
+   308→                      'flex items-start justify-between rounded-lg border p-3',
+   309→                      notice.isPinned && 'border-l-4 border-l-amber-500'
+   310→                    )}
+   311→                  >
+   312→                    <div className="flex items-start gap-3 min-w-0">
+   313→                      {notice.isPinned && (
+   314→                        <Pin className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" />
+   315→                      )}
+   316→                      <div className="min-w-0">
+   317→                        <div className="flex items-center gap-2">
+   318→                          <p className="text-sm font-medium truncate">{notice.title}</p>
+   319→                          <Badge
+   320→                            variant="outline"
+   321→                            className={cn('text-[10px] shrink-0', CATEGORY_COLORS[notice.category])}
+   322→                          >
+   323→                            {CATEGORY_LABELS[notice.category]}
+   324→                          </Badge>
+   325→                        </div>
+   326→                        <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
+   327→                          {notice.content}
+   328→                        </p>
+   329→                      </div>
+   330→                    </div>
+   331→                    <span className="text-[10px] text-muted-foreground shrink-0 ml-3">
+   332→                      {new Date(notice.createdAt).toLocaleDateString('zh-HK')}
+   333→                    </span>
+   334→                  </div>
+   335→                ))}
+   336→              </div>
+   337→            ) : (
+   338→              <div className="py-8 text-center text-muted-foreground">
+   339→                <Megaphone className="h-8 w-8 mx-auto mb-2 opacity-20" />
+   340→                <p className="text-sm">暫無公告</p>
+   341→              </div>
+   342→            )}
+   343→          </CardContent>
+   344→        </Card>
+   345→
+   346→        {/* Director stat cards */}
+   347→        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+   348→          {directorStatCards.map((s) => (
+   349→            <Card key={s.label}>
+   350→              <CardContent className="p-6">
+   351→                <div className="flex items-center justify-between">
+   352→                  <p className="text-sm text-muted-foreground">{s.label}</p>
+   353→                  <div className={cn('rounded-lg p-2', s.color)}>{s.icon}</div>
+   354→                </div>
+   355→                <p className="mt-2 text-2xl font-bold">{s.value}</p>
+   356→              </CardContent>
+   357→            </Card>
+   358→          ))}
+   359→        </div>
+   360→
+   361→        {/* Director commission cards */}
+   362→        <div className="grid gap-4 sm:grid-cols-3">
+   363→          {directorCommissionCards.map((s) => (
+   364→            <Card key={s.label}>
+   365→              <CardContent className="p-6">
+   366→                <div className="flex items-center justify-between">
+   367→                  <p className="text-sm text-muted-foreground">{s.label}</p>
+   368→                  <div className={cn('rounded-lg p-2', s.color)}>{s.icon}</div>
+   369→                </div>
+   370→                <p className="mt-2 text-2xl font-bold">{s.value}</p>
+   371→              </CardContent>
+   372→            </Card>
+   373→          ))}
+   374→        </div>
+   375→
+   376→        {/* Weekly & Monthly Performance Charts */}
+   377→        <div className="grid gap-6 lg:grid-cols-2">
+   378→          <Card>
+   379→            <CardHeader>
+   380→              <CardTitle className="text-lg flex items-center gap-2">
+   381→                <TrendingUp className="h-5 w-5 text-blue-500" />
+   382→                每週業績
+   383→              </CardTitle>
+   384→            </CardHeader>
+   385→            <CardContent>
+   386→              {weeklyChartData.some(d => d.revenue > 0 || d.orders > 0) ? (
+   387→                <ResponsiveContainer width="100%" height={260}>
+   388→                  <BarChart data={weeklyChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+   389→                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+   390→                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+   391→                    <YAxis yAxisId="revenue" orientation="left" tick={{ fontSize: 11 }} tickFormatter={(v: number) => v >= 1000 ? `${(v/1000).toFixed(0)}K` : String(v)} />
+   392→                    <YAxis yAxisId="orders" orientation="right" tick={{ fontSize: 11 }} />
+   393→                    <Tooltip content={<ChartTooltip />} />
+   394→                    <Legend wrapperStyle={{ fontSize: 12 }} />
+   395→                    <Bar yAxisId="revenue" dataKey="總銷售產品累積金額" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={20} />
+   396→                    <Bar yAxisId="orders" dataKey="訂單" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={20} />
+   397→                  </BarChart>
+   398→                </ResponsiveContainer>
+   399→              ) : (
+   400→                <div className="flex items-center justify-center h-[260px] text-muted-foreground">
+   401→                  <p className="text-sm">暫無每週數據</p>
+   402→                </div>
+   403→              )}
+   404→            </CardContent>
+   405→          </Card>
+   406→
+   407→          <Card>
+   408→            <CardHeader>
+   409→              <CardTitle className="text-lg flex items-center gap-2">
+   410→                <Calendar className="h-5 w-5 text-amber-500" />
+   411→                每月業績
+   412→              </CardTitle>
+   413→            </CardHeader>
+   414→            <CardContent>
+   415→              {monthlyChartData.some(d => d.revenue > 0 || d.orders > 0) ? (
+   416→                <ResponsiveContainer width="100%" height={260}>
+   417→                  <BarChart data={monthlyChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+   418→                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+   419→                    <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+   420→                    <YAxis yAxisId="revenue" orientation="left" tick={{ fontSize: 11 }} tickFormatter={(v: number) => v >= 1000 ? `${(v/1000).toFixed(0)}K` : String(v)} />
+   421→                    <YAxis yAxisId="orders" orientation="right" tick={{ fontSize: 11 }} />
+   422→                    <Tooltip content={<ChartTooltip />} />
+   423→                    <Legend wrapperStyle={{ fontSize: 12 }} />
+   424→                    <Bar yAxisId="revenue" dataKey="總銷售產品累積金額" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={24} />
+   425→                    <Bar yAxisId="orders" dataKey="訂單" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={24} />
+   426→                  </BarChart>
+   427→                </ResponsiveContainer>
+   428→              ) : (
+   429→                <div className="flex items-center justify-center h-[260px] text-muted-foreground">
+   430→                  <p className="text-sm">暫無每月數據</p>
+   431→                </div>
+   432→              )}
+   433→            </CardContent>
+   434→          </Card>
+   435→        </div>
+   436→
+   437→        <div className="grid gap-6 lg:grid-cols-2">
+   438→          {/* My product revenue */}
+   439→          <Card>
+   440→            <CardHeader>
+   441→              <CardTitle className="text-lg">我的產品收入分佈</CardTitle>
+   442→            </CardHeader>
+   443→            <CardContent>
+   444→              {data.revenueByProduct.length > 0 ? (
+   445→                <div className="space-y-3">
+   446→                  {data.revenueByProduct.map((p) => {
+   447→                    const maxRevenue = Math.max(...data.revenueByProduct.map((r) => r.revenue), 1);
+   448→                    const pct = (p.revenue / maxRevenue) * 100;
+   449→                    return (
+   450→                      <div key={p.id}>
+   451→                        <div className="mb-1 flex items-center justify-between text-sm">
+   452→                          <span>
+   453→                            {p.emoji} {p.name}
+   454→                          </span>
+   455→                          <span className="font-medium">{formatCurrency(p.revenue, 'HKD')}</span>
+   456→                        </div>
+   457→                        <div className="h-2 rounded-full bg-muted">
+   458→                          <div
+   459→                            className="h-2 rounded-full bg-blue-500 transition-all"
+   460→                            style={{ width: `${pct}%` }}
+   461→                          />
+   462→                        </div>
+   463→                      </div>
+   464→                    );
+   465→                  })}
+   466→                </div>
+   467→              ) : (
+   468→                <div className="py-8 text-center text-muted-foreground">
+   469→                  <Package className="h-8 w-8 mx-auto mb-2 opacity-20" />
+   470→                  <p className="text-sm">暫無產品收入數據</p>
+   471→                </div>
+   472→              )}
+   473→            </CardContent>
+   474→          </Card>
+   475→
+   476→          {/* My recent orders */}
+   477→          <Card>
+   478→            <CardHeader>
+   479→              <CardTitle className="text-lg">我的最近訂單</CardTitle>
+   480→            </CardHeader>
+   481→            <CardContent>
+   482→              {data.recentOrders.length > 0 ? (
+   483→                <div className="space-y-3">
+   484→                  {data.recentOrders.map((o) => (
+   485→                    <div
+   486→                      key={o.id}
+   487→                      className="flex items-center justify-between rounded-lg border p-3"
+   488→                    >
+   489→                      <div className="flex items-center gap-3">
+   490→                        <span className="text-xl">{o.product.emoji}</span>
+   491→                        <div>
+   492→                          <p className="text-sm font-medium">{o.customer.name}</p>
+   493→                          <p className="text-xs text-muted-foreground">
+   494→                            {o.product.name}
+   495→                          </p>
+   496→                        </div>
+   497→                      </div>
+   498→                      <div className="text-right">
+   499→                        <p className="text-sm font-medium">
+   500→                          {formatCurrency(o.amount, o.currency)}
+   501→                        </p>
+   502→                        <span
+   503→                          className={cn(
+   504→                            'inline-block rounded-full px-2 py-0.5 text-[10px] font-medium',
+   505→                            STATUS_COLORS[o.status] || 'bg-muted'
+   506→                          )}
+   507→                        >
+   508→                          {STATUS_LABELS[o.status] || o.status}
+   509→                        </span>
+   510→                      </div>
+   511→                    </div>
+   512→                  ))}
+   513→                </div>
+   514→              ) : (
+   515→                <div className="py-8 text-center text-muted-foreground">
+   516→                  <ShoppingCart className="h-8 w-8 mx-auto mb-2 opacity-20" />
+   517→                  <p className="text-sm">暫無訂單</p>
+   518→                </div>
+   519→              )}
+   520→            </CardContent>
+   521→          </Card>
+   522→        </div>
+   523→
+   524→      </div>
+   525→    );
+   526→  }
+   527→
+   528→  // ── Admin Dashboard ──
+   529→  // NOTE: Layout reorganized — stat cards now render BEFORE the
+   530→  // Latest Notices card so KPIs are visible without scrolling.
+   531→  const statCards = [
+   532→    { label: '總訂單', value: data.totalOrders, icon: <ShoppingCart className="h-4 w-4" />, color: 'text-blue-600 bg-blue-50' },
+   533→    { label: '總客戶', value: data.totalCustomers, icon: <Users className="h-4 w-4" />, color: 'text-green-600 bg-green-50' },
+   534→    { label: '活躍產品', value: data.totalProducts || 0, icon: <Package className="h-4 w-4" />, color: 'text-purple-600 bg-purple-50' },
+   535→    { label: '即將舉辦活動', value: data.totalEvents || 0, icon: <Calendar className="h-4 w-4" />, color: 'text-amber-600 bg-amber-50' },
+   536→  ];
+   537→
+   538→  const revenueCards = [
+   539→    { label: '總銷售產品累積金額', value: formatCurrency(data.totalRevenue, 'HKD'), icon: <TrendingUp className="h-4 w-4" />, color: 'text-emerald-600 bg-emerald-50' },
+   540→    { label: '已付佣金', value: formatCurrency(data.totalCommission, 'HKD'), icon: <DollarSign className="h-4 w-4" />, color: 'text-amber-600 bg-amber-50' },
+   541→    { label: '待付佣金', value: formatCurrency(data.pendingCommission, 'HKD'), icon: <ArrowUpRight className="h-4 w-4" />, color: 'text-orange-600 bg-orange-50' },
+   542→  ];
+   543→
+   544→  return (
+   545→    <div className="space-y-6">
+   546→      <div>
+   547→        <h1 className="text-2xl font-bold">儀表板</h1>
+   548→        <p className="text-muted-foreground">MCLUB 業務概覽</p>
+   549→      </div>
+   550→
+   551→      {/* Upcoming Events — top of dashboard */}
+   552→      {upcomingEvents.length > 0 && (
+   553→        <Card>
+   554→          <CardHeader className="flex flex-row items-center justify-between">
+   555→            <div className="flex items-center gap-2">
+   556→              <CalendarDays className="h-5 w-5 text-blue-600" />
+   557→              <CardTitle className="text-lg">即將舉辦的活動</CardTitle>
+   558→            </div>
+   559→            <Button
+   560→              variant="ghost"
+   561→              size="sm"
+   562→              className="text-blue-600 hover:text-blue-700"
+   563→              onClick={() => setCurrentPage('events')}
+   564→            >
+   565→              查看全部
+   566→              <ChevronRight className="ml-1 h-4 w-4" />
+   567→            </Button>
+   568→          </CardHeader>
+   569→          <CardContent>
+   570→            <div className="space-y-3">
+   571→              {upcomingEvents.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).map((ev) => (
+   572→                <div
+   573→                  key={ev.id}
+   574→                  className="flex items-center justify-between rounded-lg border border-l-4 border-l-blue-400 bg-blue-50/50 p-3"
+   575→                >
+   576→                  <div className="flex items-center gap-3 min-w-0">
+   577→                    <Calendar className="h-4 w-4 text-blue-500 shrink-0" />
+   578→                    <div className="min-w-0">
+   579→                      <p className="text-sm font-medium truncate">{ev.title}</p>
+   580→                      <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+   581→                        <span>{new Date(ev.date).toLocaleString('zh-HK', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+   582→                        {ev.location && <><MapPin className="h-3 w-3" /> <span>{ev.location}</span></>}
+   583→                      </div>
+   584→                    </div>
+   585→                  </div>
+   586→                  <div className="flex items-center gap-2 shrink-0">
+   587→                    <span className="text-xs text-muted-foreground">{ev.totalAttendees ?? 0}/{ev.maxAttendees} 人</span>
+   588→                    <Badge variant="outline" className={cn('text-[10px]', EVENT_TYPE_COLORS[ev.type])}>
+   589→                      {EVENT_TYPE_LABELS[ev.type]}
+   590→                    </Badge>
+   591→                  </div>
+   592→                </div>
+   593→              ))}
+   594→            </div>
+   595→          </CardContent>
+   596→        </Card>
+   597→      )}
+   598→
+   599→      {/* Latest Notices section */}
+   600→      <Card>
+   601→        <CardHeader className="flex flex-row items-center justify-between">
+   602→          <div className="flex items-center gap-2">
+   603→            <Megaphone className="h-5 w-5 text-amber-600" />
+   604→            <CardTitle className="text-lg">最新公告</CardTitle>
+   605→          </div>
+   606→          <Button
+   607→            variant="ghost"
+   608→            size="sm"
+   609→            className="text-amber-600 hover:text-amber-700"
+   610→            onClick={() => setCurrentPage('notices')}
+   611→          >
+   612→            查看全部
+   613→            <ChevronRight className="ml-1 h-4 w-4" />
+   614→          </Button>
+   615→        </CardHeader>
+   616→        <CardContent>
+   617→
+   618→          {/* Notices */}
+   619→          {recentNotices.length > 0 ? (
+   620→            <div className="space-y-3">
+   621→              {recentNotices.map((notice) => (
+   622→                <div
+   623→                  key={notice.id}
+   624→                  className={cn(
+   625→                    'flex items-start justify-between rounded-lg border p-3',
+   626→                    notice.isPinned && 'border-l-4 border-l-amber-500'
+   627→                  )}
+   628→                >
+   629→                  <div className="flex items-start gap-3 min-w-0">
+   630→                    {notice.isPinned && (
+   631→                      <Pin className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" />
+   632→                    )}
+   633→                    <div className="min-w-0">
+   634→                      <div className="flex items-center gap-2">
+   635→                        <p className="text-sm font-medium truncate">{notice.title}</p>
+   636→                        <Badge
+   637→                          variant="outline"
+   638→                          className={cn('text-[10px] shrink-0', CATEGORY_COLORS[notice.category])}
+   639→                        >
+   640→                          {CATEGORY_LABELS[notice.category]}
+   641→                        </Badge>
+   642→                      </div>
+   643→                      <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
+   644→                        {notice.content}
+   645→                      </p>
+   646→                    </div>
+   647→                  </div>
+   648→                  <span className="text-[10px] text-muted-foreground shrink-0 ml-3">
+   649→                    {new Date(notice.createdAt).toLocaleDateString('zh-HK')}
+   650→                  </span>
+   651→                </div>
+   652→              ))}
+   653→            </div>
+   654→          ) : (
+   655→            <div className="py-8 text-center text-muted-foreground">
+   656→              <Megaphone className="h-8 w-8 mx-auto mb-2 opacity-20" />
+   657→              <p className="text-sm">暫無公告</p>
+   658→            </div>
+   659→          )}
+   660→        </CardContent>
+   661→      </Card>
+   662→
+   663→      {/* Stat cards */}
+   664→      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+   665→        {statCards.map((s) => (
+   666→          <Card key={s.label}>
+   667→            <CardContent className="p-6">
+   668→              <div className="flex items-center justify-between">
+   669→                <p className="text-sm text-muted-foreground">{s.label}</p>
+   670→                <div className={cn('rounded-lg p-2', s.color)}>{s.icon}</div>
+   671→              </div>
+   672→              <p className="mt-2 text-3xl font-bold">{s.value}</p>
+   673→            </CardContent>
+   674→          </Card>
+   675→        ))}
+   676→      </div>
+   677→
+   678→      {/* Revenue cards */}
+   679→      <div className="grid gap-4 sm:grid-cols-3">
+   680→        {revenueCards.map((s) => (
+   681→          <Card key={s.label}>
+   682→            <CardContent className="p-6">
+   683→              <div className="flex items-center justify-between">
+   684→                <p className="text-sm text-muted-foreground">{s.label}</p>
+   685→                <div className={cn('rounded-lg p-2', s.color)}>{s.icon}</div>
+   686→              </div>
+   687→              <p className="mt-2 text-2xl font-bold">{s.value}</p>
+   688→            </CardContent>
+   689→          </Card>
+   690→        ))}
+   691→      </div>
+   692→
+   693→      {/* Weekly & Monthly Performance Charts */}
+   694→      <div className="grid gap-6 lg:grid-cols-2">
+   695→        <Card>
+   696→          <CardHeader>
+   697→            <CardTitle className="text-lg flex items-center gap-2">
+   698→              <TrendingUp className="h-5 w-5 text-blue-500" />
+   699→              每週業績
+   700→            </CardTitle>
+   701→          </CardHeader>
+   702→          <CardContent>
+   703→            {weeklyChartData.some(d => d.revenue > 0 || d.orders > 0) ? (
+   704→              <ResponsiveContainer width="100%" height={280}>
+   705→                <BarChart data={weeklyChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+   706→                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+   707→                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+   708→                  <YAxis yAxisId="revenue" orientation="left" tick={{ fontSize: 11 }} tickFormatter={(v: number) => v >= 1000 ? `${(v/1000).toFixed(0)}K` : String(v)} />
+   709→                  <YAxis yAxisId="orders" orientation="right" tick={{ fontSize: 11 }} />
+   710→                  <Tooltip content={<ChartTooltip />} />
+   711→                  <Legend wrapperStyle={{ fontSize: 12 }} />
+   712→                  <Bar yAxisId="revenue" dataKey="總銷售產品累積金額" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={20} />
+   713→                  <Bar yAxisId="orders" dataKey="訂單" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={20} />
+   714→                </BarChart>
+   715→              </ResponsiveContainer>
+   716→            ) : (
+   717→              <div className="flex items-center justify-center h-[280px] text-muted-foreground">
+   718→                <p className="text-sm">暫無每週數據</p>
+   719→              </div>
+   720→            )}
+   721→          </CardContent>
+   722→        </Card>
+   723→
+   724→        <Card>
+   725→          <CardHeader>
+   726→            <CardTitle className="text-lg flex items-center gap-2">
+   727→              <Calendar className="h-5 w-5 text-amber-500" />
+   728→              每月業績
+   729→            </CardTitle>
+   730→          </CardHeader>
+   731→          <CardContent>
+   732→            {monthlyChartData.some(d => d.revenue > 0 || d.orders > 0) ? (
+   733→              <ResponsiveContainer width="100%" height={280}>
+   734→                <BarChart data={monthlyChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+   735→                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+   736→                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+   737→                  <YAxis yAxisId="revenue" orientation="left" tick={{ fontSize: 11 }} tickFormatter={(v: number) => v >= 1000 ? `${(v/1000).toFixed(0)}K` : String(v)} />
+   738→                  <YAxis yAxisId="orders" orientation="right" tick={{ fontSize: 11 }} />
+   739→                  <Tooltip content={<ChartTooltip />} />
+   740→                  <Legend wrapperStyle={{ fontSize: 12 }} />
+   741→                  <Bar yAxisId="revenue" dataKey="總銷售產品累積金額" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={24} />
+   742→                  <Bar yAxisId="orders" dataKey="訂單" fill="#f59e0b" radius={[4, 4, 0, 0]} barSize={24} />
+   743→                </BarChart>
+   744→              </ResponsiveContainer>
+   745→            ) : (
+   746→              <div className="flex items-center justify-center h-[280px] text-muted-foreground">
+   747→                <p className="text-sm">暫無每月數據</p>
+   748→              </div>
+   749→            )}
+   750→          </CardContent>
+   751→        </Card>
+   752→      </div>
+   753→
+   754→      <div className="grid gap-6 lg:grid-cols-2">
+   755→        {/* Revenue by product */}
+   756→        <Card>
+   757→          <CardHeader>
+   758→            <CardTitle className="text-lg">產品收入分佈</CardTitle>
+   759→          </CardHeader>
+   760→          <CardContent>
+   761→            <div className="space-y-3">
+   762→              {data.revenueByProduct.map((p) => {
+   763→                const maxRevenue = Math.max(...data.revenueByProduct.map((r) => r.revenue), 1);
+   764→                const pct = (p.revenue / maxRevenue) * 100;
+   765→                return (
+   766→                  <div key={p.id}>
+   767→                    <div className="mb-1 flex items-center justify-between text-sm">
+   768→                      <span>
+   769→                        {p.emoji} {p.name}
+   770→                      </span>
+   771→                      <span className="font-medium">{formatCurrency(p.revenue, 'HKD')}</span>
+   772→                    </div>
+   773→                    <div className="h-2 rounded-full bg-muted">
+   774→                      <div
+   775→                        className="h-2 rounded-full bg-amber-500 transition-all"
+   776→                        style={{ width: `${pct}%` }}
+   777→                      />
+   778→                    </div>
+   779→                  </div>
+   780→                );
+   781→              })}
+   782→            </div>
+   783→          </CardContent>
+   784→        </Card>
+   785→
+   786→        {/* Recent orders */}
+   787→        <Card>
+   788→          <CardHeader>
+   789→            <CardTitle className="text-lg">最近訂單</CardTitle>
+   790→          </CardHeader>
+   791→          <CardContent>
+   792→            <div className="space-y-3">
+   793→              {data.recentOrders.map((o) => (
+   794→                <div
+   795→                  key={o.id}
+   796→                  className="flex items-center justify-between rounded-lg border p-3"
+   797→                >
+   798→                  <div className="flex items-center gap-3">
+   799→                    <span className="text-xl">{o.product.emoji}</span>
+   800→                    <div>
+   801→                      <p className="text-sm font-medium">{o.customer.name}</p>
+   802→                      <p className="text-xs text-muted-foreground">
+   803→                        {o.product.name} · {o.agent.name}
+   804→                      </p>
+   805→                    </div>
+   806→                  </div>
+   807→                  <div className="text-right">
+   808→                    <p className="text-sm font-medium">
+   809→                      {formatCurrency(o.amount, o.currency)}
+   810→                    </p>
+   811→                    <span
+   812→                      className={cn(
+   813→                        'inline-block rounded-full px-2 py-0.5 text-[10px] font-medium',
+   814→                        STATUS_COLORS[o.status] || 'bg-muted'
+   815→                      )}
+   816→                    >
+   817→                      {STATUS_LABELS[o.status] || o.status}
+   818→                    </span>
+   819→                  </div>
+   820→                </div>
+   821→              ))}
+   822→            </div>
+   823→          </CardContent>
+   824→        </Card>
+   825→      </div>
+   826→
+   827→    </div>
+   828→  );
+   829→}
+   830→

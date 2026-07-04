@@ -45,20 +45,10 @@ export default function RootLayout({
             __html: `
               (function() {
                 var TOKEN_KEY = 'mclub_crm_token';
-                var token = localStorage.getItem(TOKEN_KEY);
-                if (!token) {
-                  fetch('/api/auth/login', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: 'admin@mclub.com', password: 'demo123' })
-                  }).then(function(r) { return r.json(); }).then(function(d) {
-                    if (d.token) {
-                      localStorage.setItem(TOKEN_KEY, d.token);
-                      window.__MCLUB_AUTO_USER = d.user;
-                      window.__MCLUB_AUTO_TOKEN = d.token;
-                      window.dispatchEvent(new Event('mclub-auth'));
-                    }
-                  }).catch(function() {});
+                if (!localStorage.getItem(TOKEN_KEY)) {
+                  fetch('/api/auth/auto-token').then(function(r){return r.json()}).then(function(d){
+                    if(d.token) localStorage.setItem(TOKEN_KEY, d.token);
+                  }).catch(function(){});
                 }
               })();
             `,

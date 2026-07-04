@@ -166,21 +166,23 @@ export function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [recentNotices, setRecentNotices] = useState<NoticeItem[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<UpcomingEvent[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadDashboard = () => {
+    setLoading(true);
+    setError(null);
     let cancelled = false;
     fetchWithAuth('/api/dashboard').then((d) => {
-      if (!cancelled) setData(d);
-    }).catch(() => {
-      if (!cancelled) setData(null);
+      if (!cancelled) { setData(d); setLoading(false); }
+    }).catch((e: Error) => {
+      if (!cancelled) { setError(e.message || '載入儀表板失敗'); setLoading(false); }
     });
-    // Fetch recent notices (server gets role from JWT)
     fetchWithAuth('/api/notices?limit=3').then((notices) => {
       if (!cancelled) setRecentNotices(Array.isArray(notices) ? notices : []);
     }).catch(() => {
       if (!cancelled) setRecentNotices([]);
     });
-    // Fetch upcoming events
     fetchWithAuth('/api/events?status=upcoming&limit=50').then((res) => {
       if (!cancelled) {
         const d = res.data || res;
@@ -190,7 +192,25 @@ export function DashboardPage() {
       if (!cancelled) setUpcomingEvents([]);
     });
     return () => { cancelled = true; };
+  };
+
+  useEffect(() => {
+    const cleanup = loadDashboard();
+    return cleanup;
   }, [user?.id]);
+
+  if (loading) {
+    return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[...Array(4)].map((_, i) => <Card key={i} className="animate-pulse"><CardContent className="p-6"><div className="h-4 w-24 rounded bg-muted" /><div className="mt-2 h-8 w-16 rounded bg-muted" /></CardContent></Card>)}</div>;
+  }
+
+  if (error && !data) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 gap-4">
+        <p className="text-destructive">{error}</p>
+        <Button variant="outline" onClick={loadDashboard}>重試</Button>
+      </div>
+    );
+  }
 
   if (!data) {
     return <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[...Array(4)].map((_, i) => <Card key={i} className="animate-pulse"><CardContent className="p-6"><div className="h-4 w-24 rounded bg-muted" /><div className="mt-2 h-8 w-16 rounded bg-muted" /></CardContent></Card>)}</div>;
