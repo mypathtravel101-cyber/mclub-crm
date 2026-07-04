@@ -55,6 +55,22 @@ const SUB_PRODUCTS = {
   '樂天證券黃金CFD交易服務': [
     { name: 'Standard Gold CFD Trading Account', nameEn: 'Standard Gold CFD Trading Account', emoji: '🥇', description: '標準黃金CFD交易賬戶，最低開戶存款2,000港元，享受樂天證券黃金專業交易平台。', descriptionEn: 'Standard Gold CFD trading account with minimum HKD 2,000.', category: 'investment', priceMin: 2000, priceMax: 100000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
   ],
+  '香港證監會牌照服務': [
+    { name: 'SFC牌照申請及合規諮詢服務', nameEn: 'SFC License Application & Compliance Advisory', emoji: '🏛️', description: '提供香港證監會（SFC）1號、4號、6號、9號牌照的申請、續牌及合規諮詢服務，涵蓋適任人員評估、業務計劃書撰寫及現場審查準備。', descriptionEn: 'SFC license application, renewal and compliance advisory for Type 1, 4, 6, 9 licenses.', category: 'corporate', priceMin: 350000, priceMax: 400000, currency: 'HKD', commissionRate: 10, commissionFixed: 0, status: 'active' },
+    { name: 'SFC持牌人員(RO)資格評估及培訓服務', nameEn: 'SFC Responsible Officer Assessment & Training', emoji: '🏛️', description: '為SFC持牌機構提供負責人員（RO）資格評估、培訓課程及考試輔導，確保符合SFC適任人員要求。', descriptionEn: 'Responsible Officer qualification assessment and training for SFC licensed corporations.', category: 'corporate', priceMin: 50000, priceMax: 150000, currency: 'HKD', commissionRate: 10, commissionFixed: 0, status: 'active' },
+  ],
+  '外匯風險建模服務': [
+    { name: 'VaR風險值計算服務', nameEn: 'Value at Risk (VaR) Calculation Service', emoji: '📊', description: '運用歷史模擬法、蒙地卡羅模擬及參數法計算投資組合VaR風險值，提供多幣種、多資產類別的風險量化分析。', descriptionEn: 'VaR calculation using historical simulation, Monte Carlo and parametric methods.', category: 'technology', priceMin: 50000, priceMax: 200000, currency: 'HKD', commissionRate: 8, commissionFixed: 0, status: 'active' },
+    { name: '敏感性分析服務', nameEn: 'Sensitivity Analysis Service', emoji: '📊', description: '針對匯率、利率、商品價格等市場因子進行敏感性分析，識別及量化投資組合的風險敞口。', descriptionEn: 'Sensitivity analysis for FX, interest rate and commodity risk exposure.', category: 'technology', priceMin: 30000, priceMax: 150000, currency: 'HKD', commissionRate: 8, commissionFixed: 0, status: 'active' },
+    { name: '情景模擬分析服務', nameEn: 'Scenario Simulation Analysis Service', emoji: '📊', description: '構建壓力測試及極端情景模型，模擬金融危機、匯率劇烈波動等情境下投資組合的表現及損失分布。', descriptionEn: 'Stress testing and extreme scenario modeling for portfolio performance.', category: 'technology', priceMin: 100000, priceMax: 600000, currency: 'HKD', commissionRate: 8, commissionFixed: 0, status: 'active' },
+  ],
+  '香港法律服務': [
+    { name: '商業訴訟法律諮詢', nameEn: 'Commercial Litigation Advisory', emoji: '⚖️', description: '提供商業糾紛、合約爭議、股東權益等商業訴訟的法律諮詢及訴訟代理服務。', descriptionEn: 'Commercial dispute and litigation advisory services.', category: 'legal', priceMin: 50000, priceMax: 500000, currency: 'HKD', commissionRate: 12, commissionFixed: 0, status: 'active' },
+    { name: '企業併購法律顧問', nameEn: 'M&A Legal Advisory', emoji: '⚖️', description: '為企業併購、收購、合併及資產重組提供全流程法律顧問服務，包括盡職調查、交易結構設計及文件起草。', descriptionEn: 'Full-cycle M&A legal advisory including due diligence and deal structuring.', category: 'legal', priceMin: 100000, priceMax: 500000, currency: 'HKD', commissionRate: 12, commissionFixed: 0, status: 'active' },
+    { name: '合約審查及起草服務', nameEn: 'Contract Review & Drafting Service', emoji: '⚖️', description: '提供各類商業合約的審查、修訂及起草服務，確保條款清晰、權益保障及法律合規。', descriptionEn: 'Commercial contract review, revision and drafting services.', category: 'legal', priceMin: 10000, priceMax: 80000, currency: 'HKD', commissionRate: 12, commissionFixed: 0, status: 'active' },
+    { name: '知識產權維權服務', nameEn: 'Intellectual Property Protection Service', emoji: '⚖️', description: '提供商標註冊、專利申請、版權保護及知識產權侵權維權等全方位知識產權法律服務。', descriptionEn: 'Trademark, patent, copyright registration and IP enforcement services.', category: 'legal', priceMin: 20000, priceMax: 200000, currency: 'HKD', commissionRate: 12, commissionFixed: 0, status: 'active' },
+    { name: '民事法律支援服務', nameEn: 'Civil Legal Support Service', emoji: '⚖️', description: '提供民事糾紛、物業糾紛、債務追討及調解等民事法律支援服務。', descriptionEn: 'Civil dispute resolution, property disputes and debt recovery services.', category: 'legal', priceMin: 15000, priceMax: 100000, currency: 'HKD', commissionRate: 12, commissionFixed: 0, status: 'active' },
+  ],
 };
 
 const SAMPLE_USERS = [
