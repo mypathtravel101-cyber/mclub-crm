@@ -1,6 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcryptjs');
-
 const db = new PrismaClient();
 
 const PARENT_PRODUCTS = [
@@ -16,6 +15,47 @@ const PARENT_PRODUCTS = [
   { name: '家族辦公室專業認可證書課程', nameEn: 'Family Office Professional Certification', emoji: '🎓', description: '專為家族辦公室從業人員設計的專業認可課程。', descriptionEn: 'Professional certification course for family office practitioners.', category: 'education', priceMin: 1980, priceMax: 1980, currency: 'HKD', commissionRate: 0, commissionFixed: 0, status: 'active' },
   { name: '樂天證券黃金CFD交易服務', nameEn: 'Rakuten Securities Gold CFD Trading Service', emoji: '🥇', description: '與樂天證券黃金合作提供的黃金差價合約（CFD）交易服務。', descriptionEn: 'Gold CFD trading service in partnership with Rakuten Securities Bullion.', category: 'investment', priceMin: 2000, priceMax: 100000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
 ];
+
+const SUB_PRODUCTS = {
+  '日本物業投資': [
+    { name: '栖云8区画 A', nameEn: 'Seiun 8 Kukaku A', emoji: '🏘️', description: '栖云8区画 A型日本物業投資項目，位於優質地段，提供穩定租金回報及資本增值潛力。', descriptionEn: 'Seiun 8 Kukaku Type A property in premium location.', category: 'investment', priceMin: 3520000, priceMax: 3520000, currency: 'HKD', commissionRate: 0, commissionFixed: 112128, status: 'active' },
+    { name: '栖云8区画 B', nameEn: 'Seiun 8 Kukaku B', emoji: '🏘️', description: '栖云8区画 B型日本物業投資項目，適合中型投資者，平衡租金收益與升值空間。', descriptionEn: 'Seiun 8 Kukaku Type B property for mid-scale investors.', category: 'investment', priceMin: 3245000, priceMax: 3245000, currency: 'HKD', commissionRate: 0, commissionFixed: 103368, status: 'active' },
+    { name: '栖云8区画 C1', nameEn: 'Seiun 8 Kukaku C1', emoji: '🏘️', description: '栖云8区画 C1型高端日本物業投資項目，位於核心地段，提供卓越租金回報率。', descriptionEn: 'Seiun 8 Kukaku C1 premium property in core location.', category: 'investment', priceMin: 3355000, priceMax: 3355000, currency: 'HKD', commissionRate: 0, commissionFixed: 106872, status: 'active' },
+    { name: '栖云8区画 C2', nameEn: 'Seiun 8 Kukaku C2', emoji: '🏘️', description: '栖云8区画 C2型高端日本物業投資項目，延續C系列優質選址標準。', descriptionEn: 'Seiun 8 Kukaku C2 premium property.', category: 'investment', priceMin: 3355000, priceMax: 3355000, currency: 'HKD', commissionRate: 0, commissionFixed: 106872, status: 'active' },
+    { name: '栖云8区画 C3', nameEn: 'Seiun 8 Kukaku C3', emoji: '🏘️', description: '栖云8区画 C3型高端日本物業投資項目，精選黃金地段物業。', descriptionEn: 'Seiun 8 Kukaku C3 premium property in prime location.', category: 'investment', priceMin: 3355000, priceMax: 3355000, currency: 'HKD', commissionRate: 0, commissionFixed: 106872, status: 'active' },
+    { name: '栖云8区画 C4', nameEn: 'Seiun 8 Kukaku C4', emoji: '🏘️', description: '栖云8区画 C4型高端日本物業投資項目，位於發展潛力區域。', descriptionEn: 'Seiun 8 Kukaku C4 premium property in high-growth area.', category: 'investment', priceMin: 3272500, priceMax: 3272500, currency: 'HKD', commissionRate: 0, commissionFixed: 104244, status: 'active' },
+    { name: '栖云8区画 C5', nameEn: 'Seiun 8 Kukaku C5', emoji: '🏘️', description: '栖云8区画 C5型頂級日本物業投資項目，精選核心地段稀缺物業。', descriptionEn: 'Seiun 8 Kukaku C5 top-tier property in scarce core location.', category: 'investment', priceMin: 3410000, priceMax: 3410000, currency: 'HKD', commissionRate: 0, commissionFixed: 108624, status: 'active' },
+  ],
+  '聖多美公民計劃/日本高度人才套裝': [
+    { name: '聖多美公民身份', nameEn: 'STP Citizenship', emoji: '🇸🇹', description: '聖多美及普林西比投資入籍計劃，快速審批、免簽多國。非CRS管轄區，4代覆蓋。', descriptionEn: 'Sao Tome and Principe investment citizenship program.', category: 'immigration', priceMin: 1000000, priceMax: 1000000, currency: 'HKD', commissionRate: 0, commissionFixed: 60000, status: 'active' },
+    { name: '日本經營管理者簽/首次設定', nameEn: 'STP Japan Business Manager Visa Setup', emoji: '🇯🇵', description: '聖多美公民申請日本經營管理者簽證首次設定全套服務。', descriptionEn: 'Full setup service for STP citizens applying for Japan Business Manager visa.', category: 'immigration', priceMin: 150000, priceMax: 150000, currency: 'HKD', commissionRate: 0, commissionFixed: 40000, status: 'active' },
+    { name: '經營管理者續簽', nameEn: 'STP Business Manager Visa Renewal', emoji: '🇯🇵', description: '日本經營管理者簽證續期及年度管理套裝。', descriptionEn: 'Japan Business Manager visa renewal and annual management package.', category: 'immigration', priceMin: 30000, priceMax: 30000, currency: 'HKD', commissionRate: 0, commissionFixed: 8000, status: 'active' },
+    { name: '日本高度人才套裝/首次設定', nameEn: 'STP Japan Highly Skilled Professional Setup', emoji: '🇯🇵', description: '聖多美公民申請日本高度人才簽證全套服務，最快1年可申請永住。', descriptionEn: 'Full service for STP citizens applying for Japan HSP visa.', category: 'immigration', priceMin: 350000, priceMax: 350000, currency: 'HKD', commissionRate: 0, commissionFixed: 80000, status: 'active' },
+    { name: '高度人才套裝', nameEn: 'STP Highly Skilled Professional Package', emoji: '🇯🇵', description: '日本高度人才簽證續期及年度管理套裝。', descriptionEn: 'Japan HSP visa renewal and annual management.', category: 'immigration', priceMin: 50000, priceMax: 50000, currency: 'HKD', commissionRate: 0, commissionFixed: 12000, status: 'active' },
+  ],
+  'NPC基金': [
+    { name: 'NPC基金投資方案', nameEn: 'NPC Fund Investment Plan', emoji: '📈', description: 'NPC基金投資方案，提供靈活投資額度，由專業基金經理管理。', descriptionEn: 'NPC Fund investment plan with flexible investment amounts.', category: 'fund', priceMin: 100000, priceMax: 1560000, currency: 'HKD', commissionRate: 8, commissionFixed: 0, status: 'active' },
+  ],
+  '家族信託': [
+    { name: '設立香港家族信託', nameEn: 'Set Up Hong Kong Family Trust', emoji: '🏦', description: '設立香港家族信託架構，實現資產保護、財富傳承及稅務優化。收費HK$4,500,000起，佣金另議。', descriptionEn: 'Set up a Hong Kong family trust structure. HK$4,500,000+, commission negotiable.', category: 'trust', priceMin: 4500000, priceMax: 4500000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+  ],
+  '公司秘書服務': [
+    { name: 'Damon Lewis 公司秘書服務', nameEn: 'Damon Lewis Company Secretary Service', emoji: '📋', description: 'Damon Lewis 專業公司秘書服務，提供公司年審、法定申報、董事會議安排等合規支援。', descriptionEn: 'Damon Lewis company secretary for annual returns, statutory filings.', category: 'corporate', priceMin: 6000, priceMax: 6000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+    { name: 'Damon Lewis 會計及稅務', nameEn: 'Damon Lewis Accounting & Tax', emoji: '📋', description: 'Damon Lewis 會計及稅務服務，提供專業記帳、稅務申報、財務報表編製。', descriptionEn: 'Damon Lewis accounting and tax services.', category: 'corporate', priceMin: 45000, priceMax: 45000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+    { name: 'Damon Lewis 公司成立與合規', nameEn: 'Damon Lewis Company Formation & Compliance', emoji: '📋', description: 'Damon Lewis 公司成立與合規服務，涵蓋香港及離岸公司註冊。', descriptionEn: 'Damon Lewis company formation and compliance services.', category: 'corporate', priceMin: 8800, priceMax: 8800, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+    { name: 'Damon Lewis 中小企融資顧問', nameEn: 'Damon Lewis SME Financing Advisory', emoji: '📋', description: 'Damon Lewis 中小企融資顧問服務，為中小企業提供融資策略規劃。', descriptionEn: 'Damon Lewis SME financing advisory.', category: 'corporate', priceMin: 20000, priceMax: 20000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+    { name: 'Damon Lewis BUD專項基金申請', nameEn: 'Damon Lewis BUD Fund Application', emoji: '📋', description: 'Damon Lewis BUD專項基金申請服務，協助企業申請品牌發展基金。', descriptionEn: 'Damon Lewis BUD Fund application service.', category: 'corporate', priceMin: 20000, priceMax: 20000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+    { name: 'Damon Lewis 貸款服務', nameEn: 'Damon Lewis Loan Services', emoji: '📋', description: 'Damon Lewis 貸款服務，提供商業貸款、企業融資及資金周轉方案。', descriptionEn: 'Damon Lewis loan services. Commission negotiable.', category: 'corporate', priceMin: 0, priceMax: 0, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+    { name: 'Damon Lewis Plan D.2 (公司秘書+會計稅務+公司成立)', nameEn: 'Damon Lewis Plan D.2 (Secretary+Accounting+Formation)', emoji: '📋', description: 'Damon Lewis Plan D.2 套裝，包含公司秘書、會計稅務、公司成立三大服務。', descriptionEn: 'Damon Lewis Plan D.2 package.', category: 'corporate', priceMin: 29800, priceMax: 29800, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+    { name: 'Damon Lewis Plan D.3 (公司秘書+公司成立+融資顧問+BUD基金)', nameEn: 'Damon Lewis Plan D.3 (Secretary+Formation+Financing+BUD)', emoji: '📋', description: 'Damon Lewis Plan D.3 套裝，包含四大服務。', descriptionEn: 'Damon Lewis Plan D.3 package with four services.', category: 'corporate', priceMin: 39998, priceMax: 39998, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+  ],
+  '家族辦公室專業認可證書課程': [
+    { name: '家族辦公室專業認可證書課程', nameEn: 'Family Office Professional Certification', emoji: '🎓', description: '專為家族辦公室從業人員設計的專業認可課程，涵蓋家族財富管理、投資策略、稅務規劃等核心模組。', descriptionEn: 'Professional certification course for family office practitioners.', category: 'education', priceMin: 1980, priceMax: 1980, currency: 'HKD', commissionRate: 0, commissionFixed: 600, status: 'active' },
+  ],
+  '樂天證券黃金CFD交易服務': [
+    { name: 'Standard Gold CFD Trading Account', nameEn: 'Standard Gold CFD Trading Account', emoji: '🥇', description: '標準黃金CFD交易賬戶，最低開戶存款2,000港元，享受樂天證券黃金專業交易平台。', descriptionEn: 'Standard Gold CFD trading account with minimum HKD 2,000.', category: 'investment', priceMin: 2000, priceMax: 100000, currency: 'HKD', commissionRate: 0, commissionFixed: 0, commissionNegotiable: true, status: 'active' },
+  ],
+};
 
 const SAMPLE_USERS = [
   { email: 'admin@mclub.com', name: 'Admin', role: 'admin', password: 'demo123' },
@@ -46,12 +86,26 @@ async function seed() {
   }
   console.log('Created ' + users.length + ' users');
 
-  const products = [];
+  // Create parent products
+  const parentProducts = [];
   for (const p of PARENT_PRODUCTS) {
     const product = await db.product.create({ data: p });
-    products.push(product);
+    parentProducts.push(product);
   }
-  console.log('Created ' + products.length + ' products');
+  console.log('Created ' + parentProducts.length + ' parent products');
+
+  // Create sub-products (children)
+  let subCount = 0;
+  for (const parent of parentProducts) {
+    const children = SUB_PRODUCTS[parent.name];
+    if (children) {
+      for (const child of children) {
+        await db.product.create({ data: { ...child, parentId: parent.id } });
+        subCount++;
+      }
+    }
+  }
+  console.log('Created ' + subCount + ' sub-products');
 
   const customers = [];
   for (const c of SAMPLE_CUSTOMERS) {
@@ -60,6 +114,7 @@ async function seed() {
   }
   console.log('Created ' + customers.length + ' customers');
 
+  // Orders reference parent product indices
   const orderData = [
     { customerIdx: 0, productIdx: 0, directorIdx: 1, status: 'completed', amount: 3355000, currency: 'HKD', notes: '栖云8区画 C1' },
     { customerIdx: 1, productIdx: 2, directorIdx: 1, status: 'completed', amount: 5000000, currency: 'HKD', notes: 'NPC基金投資' },
@@ -71,7 +126,7 @@ async function seed() {
   ];
 
   for (const o of orderData) {
-    const product = products[o.productIdx];
+    const product = parentProducts[o.productIdx];
     const commissionAmount = o.amount * (product.commissionRate / 100);
     const order = await db.order.create({
       data: {
@@ -124,7 +179,9 @@ async function seed() {
   ]});
   console.log('Created notifications');
 
-  console.log('Seed completed!');
+  const totalProducts = await db.product.count();
+  const subProducts = await db.product.count({ where: { parentId: { not: null } } });
+  console.log('Seed completed! Total products: ' + totalProducts + ' (parents: ' + (totalProducts - subProducts) + ', subs: ' + subProducts + ')');
   await db.$disconnect();
 }
 
