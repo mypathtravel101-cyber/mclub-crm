@@ -41,11 +41,13 @@ import {
 const ROLE_LABELS: Record<string, string> = {
   admin: '管理員',
   director: '總監',
+  staff: '員工',
 };
 
 const ROLE_COLORS: Record<string, string> = {
   admin: 'bg-red-100 text-red-800 border-red-200',
   director: 'bg-blue-100 text-blue-800 border-blue-200',
+  staff: 'bg-green-100 text-green-800 border-green-200',
 };
 
 interface UserItem {
@@ -67,7 +69,7 @@ export function UsersPage() {
   const { user: currentUser } = useAppStore();
   const [users, setUsers] = useState<UserItem[]>([]);
   const [total, setTotal] = useState(0);
-  const [roleCounts, setRoleCounts] = useState({ admins: 0, directors: 0 });
+  const [roleCounts, setRoleCounts] = useState({ admins: 0, directors: 0, staff: 0 });
   const [page, setPage] = useState(1);
   const [pageSize] = useState(12);
   const [search, setSearch] = useState('');
@@ -87,6 +89,7 @@ export function UsersPage() {
   const [addEmail, setAddEmail] = useState('');
   const [addPhone, setAddPhone] = useState('');
   const [addPassword, setAddPassword] = useState('');
+  const [addRole, setAddRole] = useState('director');
   const [addError, setAddError] = useState('');
 
   const fetchUsers = useCallback(async () => {
@@ -104,13 +107,15 @@ export function UsersPage() {
       setTotal(res.total || 0);
 
       // Fetch role counts separately for accurate stats
-      const [adminRes, directorRes] = await Promise.all([
+      const [adminRes, directorRes, staffRes] = await Promise.all([
         fetchWithAuth('/api/users?role=admin&pageSize=1'),
         fetchWithAuth('/api/users?role=director&pageSize=1'),
+        fetchWithAuth('/api/users?role=staff&pageSize=1'),
       ]);
       setRoleCounts({
         admins: adminRes.total || 0,
         directors: directorRes.total || 0,
+        staff: staffRes.total || 0,
       });
     } catch {
       setUsers([]);
@@ -203,9 +208,10 @@ export function UsersPage() {
     total: total,
     admins: roleCounts.admins,
     directors: roleCounts.directors,
+    staffCount: roleCounts.staff,
   };
 
-  const handleAddDirector = async () => {
+  const handleAddUser = async () => {
     if (!addName.trim() || !addEmail.trim() || !addPassword.trim()) {
       setAddError('請填寫所有必填欄位');
       return;
@@ -224,7 +230,7 @@ export function UsersPage() {
           email: addEmail,
           password: addPassword,
           phone: addPhone || undefined,
-          role: 'director',
+          role: addRole,
         }),
       });
       setAddOpen(false);
@@ -245,15 +251,15 @@ export function UsersPage() {
           <p className="text-muted-foreground">管理系統用戶及總監帳號</p>
         </div>
         {currentUser?.role === 'admin' && (
-          <Button className="bg-amber-600 hover:bg-amber-700" onClick={() => { setAddName(''); setAddEmail(''); setAddPhone(''); setAddPassword(''); setAddError(''); setAddOpen(true); }}>
+          <Button className="bg-amber-600 hover:bg-amber-700" onClick={() => { setAddName(''); setAddEmail(''); setAddPhone(''); setAddPassword(''); setAddRole('director'); setAddError(''); setAddOpen(true); }}>
             <UserPlus className="mr-2 h-4 w-4" />
-            新增總監
+            新增用戶
           </Button>
         )}
       </div>
 
       {/* Stats Cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-4">
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100">
@@ -287,6 +293,17 @@ export function UsersPage() {
             </div>
           </CardContent>
         </Card>
+        <Card>
+          <CardContent className="flex items-center gap-3 p-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
+              <Users className="h-5 w-5 text-green-700" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{stats.staffCount}</p>
+              <p className="text-xs text-muted-foreground">員工</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Search & Filter Bar */}
@@ -308,6 +325,7 @@ export function UsersPage() {
             <SelectItem value="all">所有角色</SelectItem>
             <SelectItem value="admin">管理員</SelectItem>
             <SelectItem value="director">總監</SelectItem>
+            <SelectItem value="staff">員工</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -494,6 +512,7 @@ export function UsersPage() {
                   <SelectContent>
                     <SelectItem value="admin">管理員</SelectItem>
                     <SelectItem value="director">總監</SelectItem>
+                    <SelectItem value="staff">員工</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -536,12 +555,12 @@ export function UsersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Add Director Dialog */}
-      <Dialog open={addOpen} onOpenChange={(v) => { if (!v) { setAddName(''); setAddEmail(''); setAddPhone(''); setAddPassword(''); setAddError(''); } setAddOpen(v); }}>
+      {/* Add User Dialog */}
+      <Dialog open={addOpen} onOpenChange={(v) => { if (!v) { setAddName(''); setAddEmail(''); setAddPhone(''); setAddPassword(''); setAddRole('director'); setAddError(''); } setAddOpen(v); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>新增總監</DialogTitle>
-            <DialogDescription>建立新的總監帳號，總監可引入客戶並管理其訂單</DialogDescription>
+            <DialogTitle>新增用戶</DialogTitle>
+            <DialogDescription>建立新的系統用戶帳號</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -550,7 +569,7 @@ export function UsersPage() {
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">電子郵件 *</label>
-              <Input type="email" value={addEmail} onChange={(e) => setAddEmail(e.target.value)} placeholder="director@example.com" />
+              <Input type="email" value={addEmail} onChange={(e) => setAddEmail(e.target.value)} placeholder="user@example.com" />
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium">密碼 *</label>
@@ -560,17 +579,25 @@ export function UsersPage() {
               <label className="text-sm font-medium">電話</label>
               <Input value={addPhone} onChange={(e) => setAddPhone(e.target.value)} placeholder="+852 9XXX XXXX" />
             </div>
-            <div className="rounded-lg bg-blue-50 border border-blue-200 p-3">
-              <p className="text-sm text-blue-800">
-                <strong>角色：</strong>總監 — 總監可引入客戶、管理訂單及查看佣金
-              </p>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">角色 *</label>
+              <Select value={addRole} onValueChange={setAddRole}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="admin">管理員</SelectItem>
+                  <SelectItem value="director">總監</SelectItem>
+                  <SelectItem value="staff">員工</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             {addError && <p className="text-sm text-red-500">{addError}</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddOpen(false)} disabled={saving}>取消</Button>
-            <Button className="bg-amber-600 hover:bg-amber-700" onClick={handleAddDirector} disabled={saving}>
-              {saving ? '建立中...' : '建立總監'}
+            <Button className="bg-amber-600 hover:bg-amber-700" onClick={handleAddUser} disabled={saving}>
+              {saving ? '建立中...' : '建立用戶'}
             </Button>
           </DialogFooter>
         </DialogContent>

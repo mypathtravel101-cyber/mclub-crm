@@ -8,7 +8,7 @@ const registerSchema = z.object({
   email: z.string().email('無效的電子郵件格式'),
   password: z.string().min(6, '密碼至少需要6個字符'),
   phone: z.string().optional(),
-  role: z.enum(['director'], { message: '請選擇有效角色' }),
+  role: z.enum(['admin', 'director', 'staff'], { message: '請選擇有效角色' }),
 });
 
 export async function POST(request: Request) {
