@@ -49,10 +49,11 @@ export function LoginPage() {
           role: u.role,
         });
       } else {
-        setError(data.error || '登入失敗');
+        setError(data.error || `登入失敗 (HTTP ${res.status})`);
       }
-    } catch {
+    } catch (err) {
       setError('網絡錯誤，請稍後再試');
+      console.error('[Login error]', err);
     } finally {
       setLoading(false);
     }
@@ -171,10 +172,21 @@ export function LoginPage() {
                   autoComplete="current-password"
                 />
               </div>
-              {error && <p className="text-sm text-red-500">{error}</p>}
+              {error && (
+                <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3">
+                  <p className="text-sm text-red-700 font-medium">{error}</p>
+                </div>
+              )}
               <Button type="submit" className="w-full bg-amber-600 hover:bg-amber-700" disabled={loading}>
                 {loading ? '登入中...' : '登入'}
               </Button>
+              <button
+                type="button"
+                onClick={() => { setEmail('admin@mclub.com'); setPassword('demo123'); }}
+                className="w-full text-xs text-muted-foreground hover:text-amber-700 underline underline-offset-2 transition-colors cursor-pointer"
+              >
+                快速填入 Admin 帳號
+              </button>
             </form>
           ) : (
             /* Registration Form */
