@@ -1,0 +1,1299 @@
+     1→'use client';
+     2→
+     3→import { useEffect, useState, useMemo, useRef } from 'react';
+     4→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+     5→import { Badge } from '@/components/ui/badge';
+     6→import { Button } from '@/components/ui/button';
+     7→import {
+     8→  Dialog,
+     9→  DialogContent,
+    10→  DialogHeader,
+    11→  DialogTitle,
+    12→  DialogTrigger,
+    13→} from '@/components/ui/dialog';
+    14→import {
+    15→  Select,
+    16→  SelectContent,
+    17→  SelectItem,
+    18→  SelectTrigger,
+    19→  SelectValue,
+    20→} from '@/components/ui/select';
+    21→import { Input } from '@/components/ui/input';
+    22→import { Textarea } from '@/components/ui/textarea';
+    23→import { fetchWithAuth } from '@/lib/api-helpers';
+    24→import { useAppStore } from '@/store/app';
+    25→import { useToast } from '@/hooks/use-toast';
+    26→import { Plus, MapPin, Users, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, Calendar, ImagePlus, X, Upload, Trash2, Link2, ClipboardList, Check, UserCheck, UserX, RotateCcw } from 'lucide-react';
+    27→import { cn } from '@/lib/utils';
+    28→import {
+    29→  format,
+    30→  startOfMonth,
+    31→  endOfMonth,
+    32→  startOfWeek,
+    33→  endOfWeek,
+    34→  addDays,
+    35→  addMonths,
+    36→  subMonths,
+    37→  isSameMonth,
+    38→  isSameDay,
+    39→  isToday,
+    40→} from 'date-fns';
+    41→import { zhHK } from 'date-fns/locale';
+    42→
+    43→interface Event {
+    44→  id: string;
+    45→  title: string;
+    46→  description: string | null;
+    47→  type: string;
+    48→  date: string;
+    49→  location: string | null;
+    50→  maxAttendees: number;
+    51→  imageUrl: string | null;
+    52→  status: string;
+    53→  _count: { participants: number };
+    54→  totalAttendees?: number;
+    55→  participants: { user: { id: string; name: string } }[];
+    56→}
+    57→
+    58→interface Registration {
+    59→  id: string;
+    60→  name: string;
+    61→  email: string;
+    62→  phone: string | null;
+    63→  guests: number;
+    64→  seats: number;
+    65→  notes: string | null;
+    66→  status: string;
+    67→  createdAt: string;
+    68→}
+    69→
+    70→interface RegistrationsResponse {
+    71→  eventTitle: string;
+    72→  registrations: Registration[];
+    73→  summary: {
+    74→    total: number;
+    75→    registered: number;
+    76→    attended: number;
+    77→    cancelled: number;
+    78→    seatsTaken: number;
+    79→    maxAttendees: number;
+    80→  };
+    81→}
+    82→
+    83→const DEFAULT_LOCATION = '香港九龍尖東科學館道1號康宏廣場1A舖';
+    84→
+    85→const TYPE_LABELS: Record<string, string> = {
+    86→  seminar: '研討會',
+    87→  webinar: '網絡研討會',
+    88→  meeting: '會議',
+    89→  training: '培訓',
+    90→};
+    91→
+    92→const TYPE_COLORS: Record<string, string> = {
+    93→  seminar: 'bg-blue-100 text-blue-800 border-blue-300',
+    94→  webinar: 'bg-purple-100 text-purple-800 border-purple-300',
+    95→  meeting: 'bg-green-100 text-green-800 border-green-300',
+    96→  training: 'bg-amber-100 text-amber-800 border-amber-300',
+    97→};
+    98→
+    99→const TYPE_DOT_COLORS: Record<string, string> = {
+   100→  seminar: 'bg-blue-500',
+   101→  webinar: 'bg-purple-500',
+   102→  meeting: 'bg-green-500',
+   103→  training: 'bg-amber-500',
+   104→};
+   105→
+   106→const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+   107→
+   108→const emptyForm = {
+   109→  title: '',
+   110→  description: '',
+   111→  type: 'seminar',
+   112→  date: '',
+   113→  location: '',
+   114→  maxAttendees: '50',
+   115→};
+   116→
+   117→/**
+   118→ * Returns the current local datetime in the format expected by
+   119→ * <input type="datetime-local">: 'YYYY-MM-DDTHH:mm' (no seconds, no timezone).
+   120→ *
+   121→ * Used as the `min` attribute on the date picker so users can't select
+   122→ * a past date/time when creating a new event. We compute this fresh on
+   123→ * every render (cheap) so the cutoff stays current even if the dialog
+   124→ * is left open across midnight.
+   125→ *
+   126→ * Note: we deliberately use local time (not UTC) because the input's
+   127→ * value is interpreted as local time by the browser. Mixing UTC here
+   128→ * would allow off-by-one selections near timezone boundaries.
+   129→ */
+   130→function getMinDateTime(): string {
+   131→  const now = new Date();
+   132→  const pad = (n: number) => String(n).padStart(2, '0');
+   133→  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+   134→}
+   135→
+   136→export function EventsPage() {
+   137→  const { toast } = useToast();
+   138→  const { setUnreadNoticeCount, user } = useAppStore();
+   139→  // Both admin and director can delete (matches the API permission).
+   140→  // The store already has user.role — we use it to show/hide delete buttons.
+   141→  const canDelete = user?.role === 'admin' || user?.role === 'director';
+   142→  const [events, setEvents] = useState<Event[]>([]);
+   143→  const [open, setOpen] = useState(false);
+   144→  const [view, setView] = useState<'calendar' | 'list'>('calendar');
+   145→  const [currentMonth, setCurrentMonth] = useState(new Date());
+   146→  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+   147→  const [form, setForm] = useState({ ...emptyForm });
+   148→
+   149→  // Track which event is currently being deleted (by id) so we can
+   150→  // show a per-button spinner and prevent double-clicks
+   151→  const [deletingId, setDeletingId] = useState<string | null>(null);
+   152→
+   153→  // Copy-link feedback state: which event's link was just copied (cleared after 2s)
+   154→  const [copiedId, setCopiedId] = useState<string | null>(null);
+   155→
+   156→  // Registrations dialog state
+   157→  const [regDialogEvent, setRegDialogEvent] = useState<Event | null>(null);
+   158→  const [registrations, setRegistrations] = useState<Registration[]>([]);
+   159→  const [regSummary, setRegSummary] = useState<RegistrationsResponse['summary'] | null>(null);
+   160→  const [regLoading, setRegLoading] = useState(false);
+   161→  const [regUpdatingId, setRegUpdatingId] = useState<string | null>(null);
+   162→
+   163→  // Image upload state
+   164→  const [imagePreview, setImagePreview] = useState<string | null>(null);
+   165→  const [imageFile, setImageFile] = useState<File | null>(null);
+   166→  const [uploading, setUploading] = useState(false);
+   167→  const fileInputRef = useRef<HTMLInputElement>(null);
+   168→
+   169→  const [loading, setLoading] = useState(true);
+   170→  const [error, setError] = useState('');
+   171→
+   172→  const loadEvents = () => {
+   173→    setLoading(true);
+   174→    setError('');
+   175→    fetchWithAuth<{ data?: Event[] }>('/api/events').then((res) => {
+   176→      setEvents(res.data || []);
+   177→    }).catch((e: Error) => {
+   178→      setError(e.message || '載入失敗');
+   179→    }).finally(() => setLoading(false));
+   180→  };
+   181→
+   182→  // Delete an event by id. Confirms first; on success, removes from local
+   183→  // state without a full reload. Both admin and director can delete (API
+   184→  // enforces the same permission).
+   185→  const handleDelete = async (eventId: string, eventTitle: string) => {
+   186→    if (!canDelete) {
+   187→      toast({
+   188→        title: '權限不足',
+   189→        description: '只有管理員或總監可以刪除活動',
+   190→        variant: 'destructive',
+   191→      });
+   192→      return;
+   193→    }
+   194→
+   195→    // Browser confirm — simpler than a custom dialog for a destructive action.
+   196→    // Using window.confirm here is intentional: it's a blocking call that
+   197→    // prevents accidental bulk deletions, and the title gives clear context.
+   198→    const confirmed = window.confirm(
+   199→      `確定要刪除活動「${eventTitle}」嗎？\n\n此操作無法復原，所有相關的報名紀錄也會一併刪除。`
+   200→    );
+   201→    if (!confirmed) return;
+   202→
+   203→    setDeletingId(eventId);
+   204→    try {
+   205→      await fetchWithAuth(`/api/events/${eventId}`, { method: 'DELETE' });
+   206→      // Remove from local state immediately for snappy UI
+   207→      setEvents((prev) => prev.filter((e) => e.id !== eventId));
+   208→      toast({
+   209→        title: '活動已刪除',
+   210→        description: `「${eventTitle}」已成功刪除`,
+   211→      });
+   212→    } catch (e: unknown) {
+   213→      const err = e as Error;
+   214→      const msg = err.message || '';
+   215→      // If the API says the event no longer exists, remove it from
+   216→      // local state so the stale card disappears from the calendar.
+   217→      if (msg.includes('活動不存在')) {
+   218→        setEvents((prev) => prev.filter((ev) => ev.id !== eventId));
+   219→        toast({
+   220→          title: '活動已不存在',
+   221→          description: `「${eventTitle}」已被移除`,
+   222→        });
+   223→      } else {
+   224→        toast({
+   225→          title: '刪除失敗',
+   226→          description: msg || '請稍後再試',
+   227→          variant: 'destructive',
+   228→        });
+   229→      }
+   230→    } finally {
+   231→      setDeletingId(null);
+   232→    }
+   233→  };
+   234→
+   235→  useEffect(() => {
+   236→    fetchWithAuth<{ data?: Event[] }>('/api/events').then((res) => {
+   237→      setEvents(res.data || []);
+   238→      setLoading(false);
+   239→    }).catch((e: Error) => {
+   240→      setError(e.message || '載入失敗');
+   241→      setLoading(false);
+   242→    });
+   243→  }, []);
+   244→
+   245→  // Group events by date for calendar
+   246→  const eventsByDate = useMemo(() => {
+   247→    const map = new Map<string, Event[]>();
+   248→    events.forEach((e) => {
+   249→      const dateKey = format(new Date(e.date), 'yyyy-MM-dd');
+   250→      if (!map.has(dateKey)) map.set(dateKey, []);
+   251→      map.get(dateKey)!.push(e);
+   252→    });
+   253→    return map;
+   254→  }, [events]);
+   255→
+   256→  // Events for selected date
+   257→  const selectedDateEvents = useMemo(() => {
+   258→    if (!selectedDate) return [];
+   259→    const dateKey = format(selectedDate, 'yyyy-MM-dd');
+   260→    return eventsByDate.get(dateKey) || [];
+   261→  }, [selectedDate, eventsByDate]);
+   262→
+   263→  // Generate calendar days
+   264→  const calendarDays = useMemo(() => {
+   265→    const monthStart = startOfMonth(currentMonth);
+   266→    const monthEnd = endOfMonth(currentMonth);
+   267→    const calStart = startOfWeek(monthStart, { weekStartsOn: 0 });
+   268→    const calEnd = endOfWeek(monthEnd, { weekStartsOn: 0 });
+   269→
+   270→    const days: Date[] = [];
+   271→    let day = calStart;
+   272→    while (day <= calEnd) {
+   273→      days.push(day);
+   274→      day = addDays(day, 1);
+   275→    }
+   276→    return days;
+   277→  }, [currentMonth]);
+   278→
+   279→  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+   280→    const file = e.target.files?.[0];
+   281→    if (!file) return;
+   282→
+   283→    // Validate file type
+   284→    if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
+   285→      toast({ title: '格式錯誤', description: '只支援 JPG、PNG、GIF、WebP 格式', variant: 'destructive' });
+   286→      return;
+   287→    }
+   288→
+   289→    // Validate file size (5MB)
+   290→    if (file.size > 5 * 1024 * 1024) {
+   291→      toast({ title: '檔案過大', description: '圖片大小不能超過 5MB', variant: 'destructive' });
+   292→      return;
+   293→    }
+   294→
+   295→    setImageFile(file);
+   296→    const reader = new FileReader();
+   297→    reader.onload = (ev) => {
+   298→      setImagePreview(ev.target?.result as string);
+   299→    };
+   300→    reader.readAsDataURL(file);
+   301→  };
+   302→
+   303→  const removeImage = () => {
+   304→    setImageFile(null);
+   305→    setImagePreview(null);
+   306→    if (fileInputRef.current) {
+   307→      fileInputRef.current.value = '';
+   308→    }
+   309→  };
+   310→
+   311→  const uploadImage = async (): Promise<string | null> => {
+   312→    if (!imageFile) return null;
+   313→    setUploading(true);
+   314→    try {
+   315→      const formData = new FormData();
+   316→      formData.append('file', imageFile);
+   317→      console.log('[Upload] Starting image upload...', imageFile.name, imageFile.type, imageFile.size);
+   318→      const result = await fetchWithAuth<{ url?: string }>('/api/uploads/events', {
+   319→        method: 'POST',
+   320→        body: formData,
+   321→      });
+   322→      console.log('[Upload] Upload result:', result);
+   323→      if (!result.url) {
+   324→        console.error('[Upload] No URL returned from upload API');
+   325→        toast({ title: '上傳失敗', description: '伺服器未返回圖片地址', variant: 'destructive' });
+   326→        return null;
+   327→      }
+   328→      return result.url as string;
+   329→    } catch (err) {
+   330→      console.error('[Upload] Upload failed:', err);
+   331→      // Show the actual error reason from the server if available
+   332→      const errMsg = err instanceof Error ? err.message : String(err);
+   333→      toast({
+   334→        title: '上傳失敗',
+   335→        description: errMsg || '圖片上傳失敗，請重試',
+   336→        variant: 'destructive',
+   337→      });
+   338→      return null;
+   339→    } finally {
+   340→      setUploading(false);
+   341→    }
+   342→  };
+   343→
+   344→  const handleAdd = async () => {
+   345→    try {
+   346→      // Defense-in-depth: even though the date picker has min={now},
+   347→      // browsers may not enforce it in all cases (e.g. programmatic
+   348→      // value changes, older browsers). Reject past dates explicitly.
+   349→      const selectedDate = new Date(form.date);
+   350→      const now = new Date();
+   351→      if (selectedDate.getTime() <= now.getTime()) {
+   352→        toast({
+   353→          title: '日期無效',
+   354→          description: '活動時間必須為目前時間之後',
+   355→          variant: 'destructive',
+   356→        });
+   357→        return;
+   358→      }
+   359→
+   360→      // Upload image first if selected
+   361→      let imageUrl: string | null = null;
+   362→      if (imageFile) {
+   363→        imageUrl = await uploadImage();
+   364→        if (!imageUrl) return; // upload failed
+   365→      }
+   366→
+   367→      console.log('[Event] Creating event with imageUrl:', imageUrl);
+   368→      await fetchWithAuth('/api/events', {
+   369→        method: 'POST',
+   370→        body: JSON.stringify({
+   371→          ...form,
+   372→          maxAttendees: parseInt(form.maxAttendees),
+   373→          date: new Date(form.date).toISOString(),
+   374→          status: 'upcoming',
+   375→          imageUrl: imageUrl ?? undefined,
+   376→        }),
+   377→      });
+   378→      setOpen(false);
+   379→      resetForm();
+   380→      loadEvents();
+   381→      // Refresh unread count so the red dot appears on sidebar
+   382→      fetchWithAuth<{ count?: number }>('/api/notifications/unread-count')
+   383→        .then((data) => setUnreadNoticeCount(data.count ?? 0))
+   384→        .catch(() => {});
+   385→      toast({ title: '活動已建立', description: '新活動已成功建立' });
+   386→    } catch (e: unknown) {
+   387→      const err = e as Error;
+   388→      toast({ title: '建立失敗', description: err.message, variant: 'destructive' });
+   389→    }
+   390→  };
+   391→
+   392→  const resetForm = () => {
+   393→    setForm({ ...emptyForm });
+   394→    setImageFile(null);
+   395→    setImagePreview(null);
+   396→    if (fileInputRef.current) {
+   397→      fileInputRef.current.value = '';
+   398→    }
+   399→  };
+   400→
+   401→  // Build the public registration URL for an event.
+   402→  // Uses window.location.origin so it works on both dev (localhost:3000)
+   403→  // and production (https://mclubcrm.space-z.ai).
+   404→  const buildRegisterUrl = (eventId: string): string => {
+   405→    if (typeof window === 'undefined') return `/events/${eventId}/register`;
+   406→    return `${window.location.origin}/events/${eventId}/register`;
+   407→  };
+   408→
+   409→  // Copy registration link to clipboard. Uses navigator.clipboard with a
+   410→  // fallback to a hidden textarea + execCommand for older browsers.
+   411→  const handleCopyLink = async (eventId: string) => {
+   412→    const url = buildRegisterUrl(eventId);
+   413→    try {
+   414→      if (navigator.clipboard && window.isSecureContext) {
+   415→        await navigator.clipboard.writeText(url);
+   416→      } else {
+   417→        // Fallback for non-HTTPS contexts (e.g. dev over HTTP)
+   418→        const ta = document.createElement('textarea');
+   419→        ta.value = url;
+   420→        ta.style.position = 'fixed';
+   421→        ta.style.opacity = '0';
+   422→        document.body.appendChild(ta);
+   423→        ta.select();
+   424→        document.execCommand('copy');
+   425→        document.body.removeChild(ta);
+   426→      }
+   427→      setCopiedId(eventId);
+   428→      setTimeout(() => setCopiedId(null), 2000);
+   429→      toast({ title: '連結已複製', description: '可貼上到 WhatsApp / 電郵發送給客戶' });
+   430→    } catch {
+   431→      // Last resort: open in a new window so user can copy manually
+   432→      window.open(url, '_blank');
+   433→      toast({ title: '無法複製', description: '已在新視窗開啟報名頁面，請手動複製網址' });
+   434→    }
+   435→  };
+   436→
+   437→  // Open the registrations dialog for an event — fetches the list
+   438→  // from /api/events/[id]/registrations (auth required).
+   439→  const handleViewRegistrations = async (event: Event) => {
+   440→    setRegDialogEvent(event);
+   441→    setRegLoading(true);
+   442→    setRegistrations([]);
+   443→    setRegSummary(null);
+   444→    try {
+   445→      const data = await fetchWithAuth<RegistrationsResponse>(`/api/events/${event.id}/registrations`);
+   446→      setRegistrations(data.registrations || []);
+   447→      setRegSummary(data.summary || null);
+   448→    } catch (e) {
+   449→      const err = e as Error;
+   450→      toast({
+   451→        title: '讀取失敗',
+   452→        description: err.message || '無法讀取報名名單',
+   453→        variant: 'destructive',
+   454→      });
+   455→      setRegDialogEvent(null);
+   456→    } finally {
+   457→      setRegLoading(false);
+   458→    }
+   459→  };
+   460→
+   461→  // Update a registration's status (check-in / undo / cancel / revive).
+   462→  // Optimistically updates local state for snappy UI; rolls back on error.
+   463→  const handleUpdateRegistration = async (
+   464→    eventId: string,
+   465→    regId: string,
+   466→    newStatus: 'registered' | 'attended' | 'cancelled'
+   467→  ) => {
+   468→    setRegUpdatingId(regId);
+   469→    const prev = registrations;
+   470→    // Optimistic update
+   471→    setRegistrations((curr) =>
+   472→      curr.map((r) => (r.id === regId ? { ...r, status: newStatus } : r))
+   473→    );
+   474→    try {
+   475→      await fetchWithAuth(`/api/events/${eventId}/registrations/${regId}`, {
+   476→        method: 'PATCH',
+   477→        body: JSON.stringify({ status: newStatus }),
+   478→      });
+   479→      // Refresh summary counts from server (more accurate than local calc)
+   480→      const data = await fetchWithAuth<RegistrationsResponse>(`/api/events/${eventId}/registrations`);
+   481→      setRegistrations(data.registrations || []);
+   482→      setRegSummary(data.summary || null);
+   483→      const label = newStatus === 'attended' ? '已簽到' : newStatus === 'cancelled' ? '已取消' : '已恢復報名';
+   484→      toast({ title: '狀態已更新', description: label });
+   485→    } catch (e) {
+   486→      // Rollback
+   487→      setRegistrations(prev);
+   488→      const err = e as Error;
+   489→      toast({ title: '更新失敗', description: err.message, variant: 'destructive' });
+   490→    } finally {
+   491→      setRegUpdatingId(null);
+   492→    }
+   493→  };
+   494→
+   495→  const monthLabel = format(currentMonth, 'yyyy年 M月', { locale: zhHK });
+   496→
+   497→  return (
+   498→    <div className="space-y-6">
+   499→      <div className="flex items-center justify-between">
+   500→        <div>
+   501→          <h1 className="text-2xl font-bold">活動管理</h1>
+   502→          <p className="text-muted-foreground">管理研討會、培訓及活動安排</p>
+   503→        </div>
+   504→        <div className="flex items-center gap-2">
+   505→          {/* View toggle */}
+   506→          <div className="flex items-center rounded-lg border bg-muted p-0.5">
+   507→            <Button
+   508→              variant={view === 'calendar' ? 'secondary' : 'ghost'}
+   509→              size="sm"
+   510→              className="h-7 px-3 text-xs"
+   511→              onClick={() => setView('calendar')}
+   512→            >
+   513→              <Calendar className="mr-1 h-3.5 w-3.5" />
+   514→              月曆
+   515→            </Button>
+   516→            <Button
+   517→              variant={view === 'list' ? 'secondary' : 'ghost'}
+   518→              size="sm"
+   519→              className="h-7 px-3 text-xs"
+   520→              onClick={() => setView('list')}
+   521→            >
+   522→              <LayoutGrid className="mr-1 h-3.5 w-3.5" />
+   523→              列表
+   524→            </Button>
+   525→          </div>
+   526→
+   527→          <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
+   528→            <DialogTrigger asChild>
+   529→              <Button className="bg-amber-600 hover:bg-amber-700">
+   530→                <Plus className="mr-2 h-4 w-4" />
+   531→                新增活動
+   532→              </Button>
+   533→            </DialogTrigger>
+   534→            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+   535→              <DialogHeader>
+   536→                <DialogTitle>新增活動</DialogTitle>
+   537→                <p className="text-sm text-muted-foreground">填寫活動資訊及上傳宣傳海報</p>
+   538→              </DialogHeader>
+   539→              <div className="space-y-4">
+   540→                <div>
+   541→                  <label className="text-sm font-medium">活動名稱 *</label>
+   542→                  <Input
+   543→                    value={form.title}
+   544→                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+   545→                    placeholder="活動名稱"
+   546→                  />
+   547→                </div>
+   548→                <div>
+   549→                  <label className="text-sm font-medium">描述</label>
+   550→                  <Textarea
+   551→                    value={form.description}
+   552→                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+   553→                    placeholder="活動簡介"
+   554→                    rows={3}
+   555→                    className="resize-none"
+   556→                  />
+   557→                </div>
+   558→                <div className="grid grid-cols-2 gap-4">
+   559→                  <div>
+   560→                    <label className="text-sm font-medium">類型</label>
+   561→                    <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
+   562→                      <SelectTrigger><SelectValue /></SelectTrigger>
+   563→                      <SelectContent>
+   564→                        <SelectItem value="seminar">研討會</SelectItem>
+   565→                        <SelectItem value="webinar">網絡研討會</SelectItem>
+   566→                        <SelectItem value="meeting">會議</SelectItem>
+   567→                        <SelectItem value="training">培訓</SelectItem>
+   568→                      </SelectContent>
+   569→                    </Select>
+   570→                  </div>
+   571→                  <div>
+   572→                    <label className="text-sm font-medium">日期時間 *</label>
+   573→                    <Input
+   574→                      type="datetime-local"
+   575→                      value={form.date}
+   576→                      min={getMinDateTime()}
+   577→                      onChange={(e) => setForm({ ...form, date: e.target.value })}
+   578→                    />
+   579→                    <p className="mt-1 text-[11px] text-muted-foreground">
+   580→                      活動時間必須為目前時間之後
+   581→                    </p>
+   582→                  </div>
+   583→                </div>
+   584→                <div className="grid grid-cols-2 gap-4">
+   585→                  <div>
+   586→                    <label className="text-sm font-medium">地點</label>
+   587→                    <Select
+   588→                      value={form.location === DEFAULT_LOCATION ? 'default' : 'custom'}
+   589→                      onValueChange={(v) => setForm({ ...form, location: v === 'default' ? DEFAULT_LOCATION : '' })}
+   590→                    >
+   591→                      <SelectTrigger>
+   592→                        <SelectValue />
+   593→                      </SelectTrigger>
+   594→                      <SelectContent>
+   595→                        <SelectItem value="default">默認地點</SelectItem>
+   596→                        <SelectItem value="custom">其他地點</SelectItem>
+   597→                      </SelectContent>
+   598→                    </Select>
+   599→                    {form.location === DEFAULT_LOCATION && (
+   600→                      <p className="mt-1 text-sm font-medium text-foreground">香港九龍尖東科學館道1號康宏廣場1A舖</p>
+   601→                    )}
+   602→                  </div>
+   603→                  {form.location !== DEFAULT_LOCATION && (
+   604→                    <div>
+   605→                      <label className="text-sm font-medium">自訂地點</label>
+   606→                      <Input
+   607→                        value={form.location === DEFAULT_LOCATION ? '' : form.location}
+   608→                        onChange={(e) => setForm({ ...form, location: e.target.value })}
+   609→                        placeholder="輸入活動地點"
+   610→                      />
+   611→                    </div>
+   612→                  )}
+   613→                  <div>
+   614→                    <label className="text-sm font-medium">名額上限</label>
+   615→                    <Input
+   616→                      type="number"
+   617→                      value={form.maxAttendees}
+   618→                      onChange={(e) => setForm({ ...form, maxAttendees: e.target.value })}
+   619→                    />
+   620→                  </div>
+   621→                </div>
+   622→
+   623→                {/* Image Upload */}
+   624→                <div>
+   625→                  <label className="text-sm font-medium">活動海報 / 宣傳圖</label>
+   626→                  <div className="mt-1.5">
+   627→                    {!imagePreview ? (
+   628→                      <div
+   629→                        className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 bg-muted/30 p-6 cursor-pointer hover:border-amber-400 hover:bg-amber-50/30 transition-colors"
+   630→                        onClick={() => fileInputRef.current?.click()}
+   631→                      >
+   632→                        <ImagePlus className="h-8 w-8 text-muted-foreground/50 mb-2" />
+   633→                        <p className="text-sm text-muted-foreground">點擊上傳圖片</p>
+   634→                        <p className="text-xs text-muted-foreground/70 mt-1">支援 JPG、PNG、GIF、WebP（最大 5MB）</p>
+   635→                      </div>
+   636→                    ) : (
+   637→                      <div className="relative rounded-lg overflow-hidden border bg-muted/20">
+   638→                        <img
+   639→                          src={imagePreview}
+   640→                          alt="活動海報預覽"
+   641→                          className="w-full h-48 object-cover"
+   642→                        />
+   643→                        <Button
+   644→                          variant="destructive"
+   645→                          size="icon"
+   646→                          className="absolute top-2 right-2 h-7 w-7 rounded-full shadow-md"
+   647→                          onClick={removeImage}
+   648→                          title="移除圖片"
+   649→                        >
+   650→                          <X className="h-3.5 w-3.5" />
+   651→                        </Button>
+   652→                      </div>
+   653→                    )}
+   654→                    <input
+   655→                      ref={fileInputRef}
+   656→                      type="file"
+   657→                      accept="image/jpeg,image/png,image/gif,image/webp"
+   658→                      className="hidden"
+   659→                      onChange={handleImageSelect}
+   660→                    />
+   661→                    {imagePreview && (
+   662→                      <Button
+   663→                        variant="outline"
+   664→                        size="sm"
+   665→                        className="mt-2 w-full"
+   666→                        onClick={() => fileInputRef.current?.click()}
+   667→                      >
+   668→                        <Upload className="mr-2 h-3.5 w-3.5" />
+   669→                        更換圖片
+   670→                      </Button>
+   671→                    )}
+   672→                  </div>
+   673→                </div>
+   674→
+   675→                <Button
+   676→                  onClick={handleAdd}
+   677→                  className="w-full bg-amber-600 hover:bg-amber-700"
+   678→                  disabled={!form.title || !form.date || uploading}
+   679→                >
+   680→                  {uploading ? (
+   681→                    <>
+   682→                      <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+   683→                      上傳中...
+   684→                    </>
+   685→                  ) : (
+   686→                    '確認新增'
+   687→                  )}
+   688→                </Button>
+   689→              </div>
+   690→            </DialogContent>
+   691→          </Dialog>
+   692→        </div>
+   693→      </div>
+   694→
+   695→      {/* Loading state */}
+   696→      {loading && (
+   697→        <div className="flex items-center justify-center py-12">
+   698→          <div className="h-8 w-8 animate-spin rounded-full border-4 border-amber-200 border-t-amber-600" />
+   699→        </div>
+   700→      )}
+   701→
+   702→      {/* Error state */}
+   703→      {error && (
+   704→        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-center text-red-600">
+   705→          <p className="text-sm">{error}</p>
+   706→          <Button variant="outline" size="sm" className="mt-2" onClick={loadEvents}>重試</Button>
+   707→        </div>
+   708→      )}
+   709→
+   710→      {/* Calendar View */}
+   711→      {!loading && !error && view === 'calendar' && (
+   712→        <div className="grid gap-6 lg:grid-cols-3">
+   713→          {/* Calendar grid */}
+   714→          <Card className="lg:col-span-2">
+   715→            <CardHeader className="pb-3">
+   716→              <div className="flex items-center justify-between">
+   717→                <CardTitle className="text-lg">{monthLabel}</CardTitle>
+   718→                <div className="flex items-center gap-1">
+   719→                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}>
+   720→                    <ChevronLeft className="h-4 w-4" />
+   721→                  </Button>
+   722→                  <Button variant="outline" size="sm" className="h-8 px-3 text-xs" onClick={() => setCurrentMonth(new Date())}>
+   723→                    今日
+   724→                  </Button>
+   725→                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}>
+   726→                    <ChevronRight className="h-4 w-4" />
+   727→                  </Button>
+   728→                </div>
+   729→              </div>
+   730→            </CardHeader>
+   731→            <CardContent>
+   732→              {/* Weekday headers */}
+   733→              <div className="grid grid-cols-7 mb-1">
+   734→                {WEEKDAYS.map((d) => (
+   735→                  <div key={d} className="py-2 text-center text-xs font-medium text-muted-foreground">
+   736→                    {d}
+   737→                  </div>
+   738→                ))}
+   739→              </div>
+   740→              {/* Calendar cells */}
+   741→              <div className="grid grid-cols-7 border-t border-l">
+   742→                {calendarDays.map((day, i) => {
+   743→                  const dateKey = format(day, 'yyyy-MM-dd');
+   744→                  const dayEvents = eventsByDate.get(dateKey) || [];
+   745→                  const isCurrentMonth = isSameMonth(day, currentMonth);
+   746→                  const isSelected = selectedDate && isSameDay(day, selectedDate);
+   747→                  const isTodayDate = isToday(day);
+   748→
+   749→                  return (
+   750→                    <div
+   751→                      key={i}
+   752→                      className={cn(
+   753→                        'min-h-[80px] border-b border-r p-1.5 cursor-pointer transition-colors',
+   754→                        !isCurrentMonth && 'bg-muted/30',
+   755→                        isSelected && 'bg-amber-50',
+   756→                        isTodayDate && !isSelected && 'bg-blue-50/50',
+   757→                        'hover:bg-muted/50'
+   758→                      )}
+   759→                      onClick={() => setSelectedDate(day)}
+   760→                    >
+   761→                      <div className="flex items-center justify-between mb-1">
+   762→                        <span
+   763→                          className={cn(
+   764→                            'text-xs font-medium inline-flex h-6 w-6 items-center justify-center rounded-full',
+   765→                            isTodayDate && 'bg-amber-600 text-white',
+   766→                            !isTodayDate && isCurrentMonth && 'text-foreground',
+   767→                            !isTodayDate && !isCurrentMonth && 'text-muted-foreground',
+   768→                            isSelected && !isTodayDate && 'bg-amber-200 text-amber-900'
+   769→                          )}
+   770→                        >
+   771→                          {format(day, 'd')}
+   772→                        </span>
+   773→                        {dayEvents.length > 0 && (
+   774→                          <span className="text-[10px] text-muted-foreground">{dayEvents.length}項</span>
+   775→                        )}
+   776→                      </div>
+   777→                      <div className="space-y-0.5">
+   778→                        {dayEvents.slice(0, 2).map((ev) => (
+   779→                          <div
+   780→                            key={ev.id}
+   781→                            className={cn(
+   782→                              'truncate rounded px-1.5 py-0.5 text-[10px] font-medium border',
+   783→                              TYPE_COLORS[ev.type]
+   784→                            )}
+   785→                          >
+   786→                            {ev.title}
+   787→                          </div>
+   788→                        ))}
+   789→                        {dayEvents.length > 2 && (
+   790→                          <div className="text-[10px] text-muted-foreground text-center">
+   791→                            +{dayEvents.length - 2} 更多
+   792→                          </div>
+   793→                        )}
+   794→                      </div>
+   795→                    </div>
+   796→                  );
+   797→                })}
+   798→              </div>
+   799→            </CardContent>
+   800→          </Card>
+   801→
+   802→          {/* Sidebar: Selected date events or upcoming events */}
+   803→          <div className="space-y-4">
+   804→            {/* Selected date detail */}
+   805→            <Card>
+   806→              <CardHeader className="pb-3">
+   807→                <CardTitle className="text-sm">
+   808→                  {selectedDate
+   809→                    ? format(selectedDate, 'M月d日 (EEE)', { locale: zhHK })
+   810→                    : '選擇日期查看活動'}
+   811→                </CardTitle>
+   812→              </CardHeader>
+   813→              <CardContent>
+   814→                {selectedDate ? (
+   815→                  selectedDateEvents.length > 0 ? (
+   816→                    <div className="space-y-3">
+   817→                      {selectedDateEvents.map((ev) => (
+   818→                        <div
+   819→                          key={ev.id}
+   820→                          className="rounded-lg border p-3 space-y-2"
+   821→                        >
+   822→                          {/* Event poster thumbnail */}
+   823→                          {ev.imageUrl && (
+   824→                            <div className="rounded-md overflow-hidden bg-muted">
+   825→                              <img
+   826→                                src={ev.imageUrl}
+   827→                                alt={ev.title}
+   828→                                className="w-full h-32 object-cover"
+   829→                                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+   830→                              />
+   831→                            </div>
+   832→                          )}
+   833→                          <div className="flex items-start justify-between">
+   834→                            <div className="flex items-center gap-2">
+   835→                              <div className={cn('h-2.5 w-2.5 rounded-full', TYPE_DOT_COLORS[ev.type])} />
+   836→                              <span className="text-sm font-medium">{ev.title}</span>
+   837→                            </div>
+   838→                            <div className="flex items-center gap-1.5">
+   839→                              <Badge variant="outline" className={cn('text-[9px]', TYPE_COLORS[ev.type])}>
+   840→                                {TYPE_LABELS[ev.type]}
+   841→                              </Badge>
+   842→                              <Button
+   843→                                variant="ghost"
+   844→                                size="icon"
+   845→                                className="h-6 w-6 text-muted-foreground hover:text-amber-600 hover:bg-amber-50"
+   846→                                onClick={(e) => {
+   847→                                  e.stopPropagation();
+   848→                                  handleCopyLink(ev.id);
+   849→                                }}
+   850→                                title="複製報名連結"
+   851→                              >
+   852→                                {copiedId === ev.id ? (
+   853→                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+   854→                                ) : (
+   855→                                  <Link2 className="h-3.5 w-3.5" />
+   856→                                )}
+   857→                              </Button>
+   858→                              <Button
+   859→                                variant="ghost"
+   860→                                size="icon"
+   861→                                className="h-6 w-6 text-muted-foreground hover:text-blue-600 hover:bg-blue-50"
+   862→                                onClick={(e) => {
+   863→                                  e.stopPropagation();
+   864→                                  handleViewRegistrations(ev);
+   865→                                }}
+   866→                                title="查看報名名單"
+   867→                              >
+   868→                                <ClipboardList className="h-3.5 w-3.5" />
+   869→                              </Button>
+   870→                              {canDelete && (
+   871→                                <Button
+   872→                                  variant="ghost"
+   873→                                  size="icon"
+   874→                                  className="h-6 w-6 text-muted-foreground hover:text-red-600 hover:bg-red-50"
+   875→                                  disabled={deletingId === ev.id}
+   876→                                  onClick={(e) => {
+   877→                                    e.stopPropagation();
+   878→                                    handleDelete(ev.id, ev.title);
+   879→                                  }}
+   880→                                  title="刪除活動"
+   881→                                >
+   882→                                  {deletingId === ev.id ? (
+   883→                                    <div className="h-3 w-3 animate-spin rounded-full border-2 border-red-200 border-t-red-600" />
+   884→                                  ) : (
+   885→                                    <Trash2 className="h-3.5 w-3.5" />
+   886→                                  )}
+   887→                                </Button>
+   888→                              )}
+   889→                            </div>
+   890→                          </div>
+   891→                          <div className="space-y-1 text-xs text-muted-foreground">
+   892→                            <div className="flex items-center gap-1.5">
+   893→                              <CalendarDays className="h-3 w-3" />
+   894→                              <span>{new Date(ev.date).toLocaleString('zh-HK', { timeStyle: 'short' })}</span>
+   895→                            </div>
+   896→                            {ev.location && (
+   897→                              <div className="flex items-center gap-1.5">
+   898→                                <MapPin className="h-3 w-3" />
+   899→                                <span>{ev.location}</span>
+   900→                              </div>
+   901→                            )}
+   902→                            <div className="flex items-center gap-1.5">
+   903→                              <Users className="h-3 w-3" />
+   904→                              <span>{ev.totalAttendees ?? ev._count.participants}/{ev.maxAttendees} 人</span>
+   905→                            </div>
+   906→                          </div>
+   907→                        </div>
+   908→                      ))}
+   909→                    </div>
+   910→                  ) : (
+   911→                    <div className="py-6 text-center text-muted-foreground">
+   912→                      <CalendarDays className="h-6 w-6 mx-auto mb-2 opacity-20" />
+   913→                      <p className="text-xs">此日無活動</p>
+   914→                    </div>
+   915→                  )
+   916→                ) : (
+   917→                  <div className="py-6 text-center text-muted-foreground">
+   918→                    <CalendarDays className="h-6 w-6 mx-auto mb-2 opacity-20" />
+   919→                    <p className="text-xs">點擊日曆上的日期</p>
+   920→                  </div>
+   921→                )}
+   922→              </CardContent>
+   923→            </Card>
+   924→
+   925→            {/* Upcoming events list */}
+   926→            <Card>
+   927→              <CardHeader className="pb-3">
+   928→                <CardTitle className="text-sm">即將舉辦</CardTitle>
+   929→              </CardHeader>
+   930→              <CardContent>
+   931→                {events.filter(e => e.status === 'upcoming').length > 0 ? (
+   932→                  <div className="space-y-2">
+   933→                    {events
+   934→                      .filter(e => e.status === 'upcoming')
+   935→                      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+   936→                      .slice(0, 5)
+   937→                      .map((ev) => (
+   938→                        <div
+   939→                          key={ev.id}
+   940→                          className="flex items-center gap-2 rounded-md border p-2 cursor-pointer hover:bg-muted/50 transition-colors"
+   941→                          onClick={() => setSelectedDate(new Date(ev.date))}
+   942→                        >
+   943→                          {ev.imageUrl ? (
+   944→                            <img
+   945→                              src={ev.imageUrl}
+   946→                              alt={ev.title}
+   947→                              className="h-9 w-9 rounded object-cover shrink-0 bg-muted"
+   948→                              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+   949→                            />
+   950→                          ) : (
+   951→                            <div className={cn('h-2 w-2 rounded-full shrink-0', TYPE_DOT_COLORS[ev.type])} />
+   952→                          )}
+   953→                          <div className="flex-1 min-w-0">
+   954→                            <p className="text-xs font-medium truncate">{ev.title}</p>
+   955→                            <p className="text-[10px] text-muted-foreground">
+   956→                              {format(new Date(ev.date), 'M/d HH:mm')}
+   957→                            </p>
+   958→                          </div>
+   959→                          <Badge variant="outline" className={cn('text-[9px] shrink-0', TYPE_COLORS[ev.type])}>
+   960→                            {TYPE_LABELS[ev.type]}
+   961→                          </Badge>
+   962→                        </div>
+   963→                      ))}
+   964→                  </div>
+   965→                ) : (
+   966→                  <div className="py-4 text-center text-muted-foreground">
+   967→                    <p className="text-xs">暫無即將舉辦的活動</p>
+   968→                  </div>
+   969→                )}
+   970→              </CardContent>
+   971→            </Card>
+   972→          </div>
+   973→        </div>
+   974→      )}
+   975→
+   976→      {/* List View */}
+   977→      {!loading && !error && view === 'list' && (
+   978→        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+   979→          {events.map((e) => (
+   980→            <Card key={e.id} className="hover:shadow-md transition-shadow overflow-hidden">
+   981→              {/* Event poster image */}
+   982→              {e.imageUrl && (
+   983→                <div className="w-full h-40 overflow-hidden bg-muted">
+   984→                  <img
+   985→                    src={e.imageUrl}
+   986→                    alt={e.title}
+   987→                    className="w-full h-full object-cover"
+   988→                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+   989→                  />
+   990→                </div>
+   991→              )}
+   992→              <CardHeader className="pb-3">
+   993→                <div className="flex items-start justify-between">
+   994→                  <div>
+   995→                    <CardTitle className="text-base">{e.title}</CardTitle>
+   996→                    <div className="mt-1 flex items-center gap-2">
+   997→                      <Badge variant="outline" className={cn('text-[10px]', TYPE_COLORS[e.type])}>
+   998→                        {TYPE_LABELS[e.type]}
+   999→                      </Badge>
+  1000→                      <Badge
+  1001→                        variant="outline"
+  1002→                        className={cn(
+  1003→                          'text-[10px]',
+  1004→                          e.status === 'upcoming'
+  1005→                            ? 'bg-green-100 text-green-800'
+  1006→                            : e.status === 'completed'
+  1007→                              ? 'bg-gray-100 text-gray-800'
+  1008→                              : 'bg-blue-100 text-blue-800'
+  1009→                        )}
+  1010→                      >
+  1011→                        {e.status === 'upcoming' ? '即將舉辦' : e.status === 'completed' ? '已完成' : '進行中'}
+  1012→                      </Badge>
+  1013→                    </div>
+  1014→                  </div>
+  1015→                  <div className="flex items-center gap-1 shrink-0">
+  1016→                    <Button
+  1017→                      variant="ghost"
+  1018→                      size="icon"
+  1019→                      className="h-7 w-7 text-muted-foreground hover:text-amber-600 hover:bg-amber-50"
+  1020→                      onClick={() => handleCopyLink(e.id)}
+  1021→                      title="複製報名連結"
+  1022→                    >
+  1023→                      {copiedId === e.id ? (
+  1024→                        <Check className="h-4 w-4 text-emerald-600" />
+  1025→                      ) : (
+  1026→                        <Link2 className="h-4 w-4" />
+  1027→                      )}
+  1028→                    </Button>
+  1029→                    <Button
+  1030→                      variant="ghost"
+  1031→                      size="icon"
+  1032→                      className="h-7 w-7 text-muted-foreground hover:text-blue-600 hover:bg-blue-50"
+  1033→                      onClick={() => handleViewRegistrations(e)}
+  1034→                      title="查看報名名單"
+  1035→                    >
+  1036→                      <ClipboardList className="h-4 w-4" />
+  1037→                    </Button>
+  1038→                    {canDelete && (
+  1039→                      <Button
+  1040→                        variant="ghost"
+  1041→                        size="icon"
+  1042→                        className="h-7 w-7 text-muted-foreground hover:text-red-600 hover:bg-red-50"
+  1043→                        disabled={deletingId === e.id}
+  1044→                        onClick={() => handleDelete(e.id, e.title)}
+  1045→                        title="刪除活動"
+  1046→                      >
+  1047→                        {deletingId === e.id ? (
+  1048→                          <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-red-200 border-t-red-600" />
+  1049→                        ) : (
+  1050→                          <Trash2 className="h-4 w-4" />
+  1051→                        )}
+  1052→                      </Button>
+  1053→                    )}
+  1054→                  </div>
+  1055→                </div>
+  1056→              </CardHeader>
+  1057→              <CardContent className="space-y-3">
+  1058→                {e.description && (
+  1059→                  <p className="text-xs text-muted-foreground line-clamp-2">{e.description}</p>
+  1060→                )}
+  1061→                <div className="space-y-1.5 text-xs text-muted-foreground">
+  1062→                  <div className="flex items-center gap-2">
+  1063→                    <CalendarDays className="h-3.5 w-3.5" />
+  1064→                    <span>{new Date(e.date).toLocaleString('zh-HK', { dateStyle: 'full', timeStyle: 'short' })}</span>
+  1065→                  </div>
+  1066→                  {e.location && (
+  1067→                    <div className="flex items-center gap-2">
+  1068→                      <MapPin className="h-3.5 w-3.5" />
+  1069→                      <span>{e.location}</span>
+  1070→                    </div>
+  1071→                  )}
+  1072→                  <div className="flex items-center gap-2">
+  1073→                    <Users className="h-3.5 w-3.5" />
+  1074→                    <span>{e.totalAttendees ?? e._count.participants} / {e.maxAttendees} 名參加者</span>
+  1075→                  </div>
+  1076→                </div>
+  1077→              </CardContent>
+  1078→            </Card>
+  1079→          ))}
+  1080→        </div>
+  1081→      )}
+  1082→
+  1083→      {/* Empty state */}
+  1084→      {!loading && !error && events.length === 0 && (
+  1085→        <div className="py-16 text-center text-muted-foreground">
+  1086→          <CalendarDays className="h-12 w-12 mx-auto mb-3 opacity-20" />
+  1087→          <p className="text-sm">暫無活動，點擊「新增活動」建立第一個活動</p>
+  1088→        </div>
+  1089→      )}
+  1090→
+  1091→      {/* Registrations dialog — shown when director clicks the ClipboardList icon */}
+  1092→      <Dialog
+  1093→        open={!!regDialogEvent}
+  1094→        onOpenChange={(v) => {
+  1095→          if (!v) {
+  1096→            setRegDialogEvent(null);
+  1097→            setRegistrations([]);
+  1098→            setRegSummary(null);
+  1099→          }
+  1100→        }}
+  1101→      >
+  1102→        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+  1103→          <DialogHeader>
+  1104→            <DialogTitle className="flex items-center gap-2">
+  1105→              <ClipboardList className="h-5 w-5 text-blue-600" />
+  1106→              報名名單
+  1107→            </DialogTitle>
+  1108→            <p className="text-sm text-muted-foreground">
+  1109→              {regDialogEvent?.title}
+  1110→            </p>
+  1111→          </DialogHeader>
+  1112→
+  1113→          {/* Summary cards */}
+  1114→          {regSummary && (
+  1115→            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+  1116→              <div className="rounded-lg border bg-blue-50/50 px-3 py-2">
+  1117→                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">已報名</p>
+  1118→                <p className="text-lg font-bold text-blue-700">{regSummary.registered}</p>
+  1119→              </div>
+  1120→              <div className="rounded-lg border bg-emerald-50/50 px-3 py-2">
+  1121→                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">已簽到</p>
+  1122→                <p className="text-lg font-bold text-emerald-700">{regSummary.attended}</p>
+  1123→              </div>
+  1124→              <div className="rounded-lg border bg-red-50/50 px-3 py-2">
+  1125→                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">已取消</p>
+  1126→                <p className="text-lg font-bold text-red-700">{regSummary.cancelled}</p>
+  1127→              </div>
+  1128→              <div className="rounded-lg border bg-amber-50/50 px-3 py-2">
+  1129→                <p className="text-[10px] text-muted-foreground uppercase tracking-wider">座位</p>
+  1130→                <p className="text-lg font-bold text-amber-700">
+  1131→                  {regSummary.seatsTaken}<span className="text-xs font-normal text-muted-foreground"> / {regSummary.maxAttendees}</span>
+  1132→                </p>
+  1133→              </div>
+  1134→            </div>
+  1135→          )}
+  1136→
+  1137→          {/* Registration list */}
+  1138→          {regLoading ? (
+  1139→            <div className="flex items-center justify-center py-12">
+  1140→              <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600" />
+  1141→            </div>
+  1142→          ) : registrations.length === 0 ? (
+  1143→            <div className="py-12 text-center text-muted-foreground">
+  1144→              <Users className="h-10 w-10 mx-auto mb-3 opacity-20" />
+  1145→              <p className="text-sm">尚無報名紀錄</p>
+  1146→              <p className="text-xs mt-1">
+  1147→                複製報名連結發送給客戶，客戶填寫後將顯示在此名單
+  1148→              </p>
+  1149→            </div>
+  1150→          ) : (
+  1151→            <div className="space-y-2">
+  1152→              {registrations.map((r, idx) => (
+  1153→                <div
+  1154→                  key={r.id}
+  1155→                  className={cn(
+  1156→                    'rounded-lg border p-3 space-y-2',
+  1157→                    r.status === 'attended' && 'bg-emerald-50/50 border-emerald-200',
+  1158→                    r.status === 'cancelled' && 'bg-red-50/50 border-red-200 opacity-70',
+  1159→                    r.status === 'registered' && 'bg-card'
+  1160→                  )}
+  1161→                >
+  1162→                  <div className="flex items-start justify-between gap-3">
+  1163→                    <div className="flex-1 min-w-0">
+  1164→                      <div className="flex items-center gap-2 flex-wrap">
+  1165→                        <span className="text-[10px] font-mono text-muted-foreground">#{idx + 1}</span>
+  1166→                        <span className="font-medium text-sm">{r.name}</span>
+  1167→                        <Badge
+  1168→                          variant="outline"
+  1169→                          className={cn(
+  1170→                            'text-[9px]',
+  1171→                            r.status === 'attended'
+  1172→                              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+  1173→                              : r.status === 'cancelled'
+  1174→                                ? 'bg-red-100 text-red-800 border-red-300'
+  1175→                                : 'bg-blue-100 text-blue-800 border-blue-300'
+  1176→                          )}
+  1177→                        >
+  1178→                          {r.status === 'attended' ? '已簽到' : r.status === 'cancelled' ? '已取消' : '已報名'}
+  1179→                        </Badge>
+  1180→                        <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-800 border-amber-300">
+  1181→                          {r.seats} 座位
+  1182→                        </Badge>
+  1183→                      </div>
+  1184→                      <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
+  1185→                        <div className="truncate">
+  1186→                          <span className="text-foreground/70">電郵：</span>
+  1187→                          <a href={`mailto:${r.email}`} className="hover:text-blue-600 hover:underline">{r.email}</a>
+  1188→                        </div>
+  1189→                        {r.phone && (
+  1190→                          <div className="truncate">
+  1191→                            <span className="text-foreground/70">電話：</span>
+  1192→                            <a href={`tel:${r.phone}`} className="hover:text-blue-600 hover:underline">{r.phone}</a>
+  1193→                          </div>
+  1194→                        )}
+  1195→                        <div>
+  1196→                          <span className="text-foreground/70">同行：</span>
+  1197→                          {r.guests} 人
+  1198→                        </div>
+  1199→                        <div>
+  1200→                          <span className="text-foreground/70">報名時間：</span>
+  1201→                          {new Date(r.createdAt).toLocaleString('zh-HK', { dateStyle: 'short', timeStyle: 'short' })}
+  1202→                        </div>
+  1203→                      </div>
+  1204→                      {r.notes && (
+  1205→                        <div className="mt-2 rounded bg-muted/50 px-2 py-1.5 text-xs">
+  1206→                          <span className="text-muted-foreground">備註：</span>
+  1207→                          <span className="text-foreground/80">{r.notes}</span>
+  1208→                        </div>
+  1209→                      )}
+  1210→                    </div>
+  1211→
+  1212→                    {/* Action buttons */}
+  1213→                    <div className="flex flex-col gap-1 shrink-0">
+  1214→                      {r.status === 'registered' && (
+  1215→                        <Button
+  1216→                          size="sm"
+  1217→                          variant="outline"
+  1218→                          className="h-7 text-xs border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+  1219→                          disabled={regUpdatingId === r.id}
+  1220→                          onClick={() => regDialogEvent && handleUpdateRegistration(regDialogEvent.id, r.id, 'attended')}
+  1221→                        >
+  1222→                          <UserCheck className="mr-1 h-3 w-3" />
+  1223→                          簽到
+  1224→                        </Button>
+  1225→                      )}
+  1226→                      {r.status === 'attended' && (
+  1227→                        <Button
+  1228→                          size="sm"
+  1229→                          variant="outline"
+  1230→                          className="h-7 text-xs"
+  1231→                          disabled={regUpdatingId === r.id}
+  1232→                          onClick={() => regDialogEvent && handleUpdateRegistration(regDialogEvent.id, r.id, 'registered')}
+  1233→                        >
+  1234→                          <RotateCcw className="mr-1 h-3 w-3" />
+  1235→                          撤銷簽到
+  1236→                        </Button>
+  1237→                      )}
+  1238→                      {(r.status === 'registered' || r.status === 'attended') && (
+  1239→                        <Button
+  1240→                          size="sm"
+  1241→                          variant="ghost"
+  1242→                          className="h-7 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+  1243→                          disabled={regUpdatingId === r.id}
+  1244→                          onClick={() => regDialogEvent && handleUpdateRegistration(regDialogEvent.id, r.id, 'cancelled')}
+  1245→                        >
+  1246→                          <UserX className="mr-1 h-3 w-3" />
+  1247→                          取消
+  1248→                        </Button>
+  1249→                      )}
+  1250→                      {r.status === 'cancelled' && (
+  1251→                        <Button
+  1252→                          size="sm"
+  1253→                          variant="outline"
+  1254→                          className="h-7 text-xs"
+  1255→                          disabled={regUpdatingId === r.id}
+  1256→                          onClick={() => regDialogEvent && handleUpdateRegistration(regDialogEvent.id, r.id, 'registered')}
+  1257→                        >
+  1258→                          <RotateCcw className="mr-1 h-3 w-3" />
+  1259→                          恢復
+  1260→                        </Button>
+  1261→                      )}
+  1262→                    </div>
+  1263→                  </div>
+  1264→                </div>
+  1265→              ))}
+  1266→            </div>
+  1267→          )}
+  1268→
+  1269→          {/* Footer with copy-link shortcut */}
+  1270→          {regDialogEvent && (
+  1271→            <div className="mt-4 pt-4 border-t flex items-center justify-between gap-2">
+  1272→              <p className="text-xs text-muted-foreground">
+  1273→                客戶報名連結
+  1274→              </p>
+  1275→              <Button
+  1276→                size="sm"
+  1277→                variant="outline"
+  1278→                onClick={() => handleCopyLink(regDialogEvent.id)}
+  1279→              >
+  1280→                {copiedId === regDialogEvent.id ? (
+  1281→                  <>
+  1282→                    <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+  1283→                    已複製
+  1284→                  </>
+  1285→                ) : (
+  1286→                  <>
+  1287→                    <Link2 className="mr-1.5 h-3.5 w-3.5" />
+  1288→                    複製連結
+  1289→                  </>
+  1290→                )}
+  1291→              </Button>
+  1292→            </div>
+  1293→          )}
+  1294→        </DialogContent>
+  1295→      </Dialog>
+  1296→    </div>
+  1297→  );
+  1298→}
+  1299→
