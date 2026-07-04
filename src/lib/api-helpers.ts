@@ -1,5 +1,3 @@
-import { useAppStore } from '@/store/app';
-
 const TOKEN_KEY = 'mclub_crm_token';
 const COOKIE_KEY = 'mclub_token';
 
@@ -11,7 +9,6 @@ function getCookie(name: string): string | null {
 
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null;
-  // First try localStorage, then cookie
   return localStorage.getItem(TOKEN_KEY) || getCookie(COOKIE_KEY);
 }
 
@@ -40,13 +37,7 @@ export async function fetchWithAuth<T = unknown>(url: string, options?: RequestI
   });
 
   if (res.status === 401) {
-    // Token expired or invalid — redirect to login
     removeToken();
-    if (typeof window !== 'undefined') {
-      const store = (await import('@/store/app')).useAppStore.getState();
-      store.setUser(null);
-      window.location.href = '/login';
-    }
     throw new Error('登入已過期，請重新登入');
   }
 

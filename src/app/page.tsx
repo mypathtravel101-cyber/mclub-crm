@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppStore } from '@/store/app';
+import { getToken, removeToken } from '@/lib/api-helpers';
 import { Sidebar } from '@/components/crm/Sidebar';
 import { DashboardPage } from '@/components/crm/DashboardPage';
 import { ProductsPage } from '@/components/crm/ProductsPage';
@@ -115,27 +116,45 @@ function PageContent() {
 
 export default function Home() {
   const router = useRouter();
-  const { user, hydrate } = useAppStore();
+  const { user, setUser } = useAppStore();
+  const [checking, setChecking] = useState(true);
 
-  // On mount, try to hydrate from stored token
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
-
-  // Redirect to login if not authenticated
-  useEffect(() => {
-    if (user === null) {
-      // Only redirect after initial hydrate attempt (check if token exists)
-      const token = typeof window !== 'undefined' ? localStorage.getItem('mclub_crm_token') : null;
-      if (!token) {
-        router.replace('/login');
-      }
-      // If token exists but hydrate hasn't resolved yet, wait
+  // Check auth on mount — single, clean flow
+  const checkAuth = useCallback(async () => {
+    const token = getToken();
+    if (!token) {
+      setChecking(false);
+      return; // No token — will redirect below
     }
-  }, [user, router]);
+    try {
+      const res = await fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data);
+      } else {
+        removeToken();
+      }
+    } catch {
+      // Network error — don't clear token, just stop checking
+    } finally {
+      setChecking(false);
+    }
+  }, [setUser]);
 
-  // Don't render CRM until we have a user
-  if (!user) {
+  useEffect(() => {
+    checkAuth();
+  }, [checkAuth]);
+
+  // Redirect to login when check is done and no user
+  useEffect(() => {
+    if (!checking && !user) {
+      router.replace('/login');
+    }
+  }, [checking, user, router]);
+
+  if (checking || !user) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <div className="text-muted-foreground">載入中...</div>
